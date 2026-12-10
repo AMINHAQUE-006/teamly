@@ -1,3 +1,4 @@
+import { multipart } from "./multipart";
 import "server-only";
 import { z } from "zod";
 import { FieldValue } from "firebase-admin/firestore";
@@ -20,8 +21,8 @@ import {
 import { dashboard, getAvailability } from "@/services/availability.service";
 import {
   deleteFile,
-  MAX_FILE_SIZE,
   readFile,
+  replaceFile,
   uploadFile,
 } from "@/services/storage.service";
 
@@ -274,40 +275,16 @@ export async function dispatch(request, actor, path) {
   if (is("GET", "files")) {
     let query = actor.org.collection("files");
     if (actor.role !== "admin") query = query.where("ownerId", "==", actor.uid);
-    return list(query);
+    return (await list(query)).filter(
+      (file) => !file.state || file.state === "ready",
+    );
   }
-  if (is("POST", "files")) {
-    // Cap streamed multipart input even when Content-Length is absent.
-    const reader = request.body?.getReader();
-    assert(reader, 400, "INVALID_FILE", "File body required.");
-    const chunks = [];
-    let size = 0;
-    while (true) {
-      const part = await reader.read();
-      if (part.done) break;
-      size += part.value.length;
-      if (size > MAX_FILE_SIZE + 65536) {
-        await reader.cancel();
-        assert(false, 413, "PAYLOAD_TOO_LARGE", "File exceeds 5 MiB.");
-      }
-      chunks.push(part.value);
-    }
-    const copy = new Request(request.url, {
-      method: "POST",
-      headers: { "content-type": request.headers.get("content-type") || "" },
-      body: Buffer.concat(chunks),
-    });
-    let form;
-    try {
-      form = await copy.formData();
-    } catch {
-      assert(false, 400, "INVALID_FILE", "Invalid multipart form.");
-    }
-    return uploadFile(actor, form);
-  }
+  if (is("POST", "files")) return uploadFile(actor, await multipart(request));
   if (path[0] === "files" && path.length === 2) {
     if (method === "GET")
       return readFile(actor, path[1], params.get("metadata") === "true");
+    if (method === "PATCH")
+      return replaceFile(actor, path[1], await multipart(request));
     if (method === "DELETE") return deleteFile(actor, path[1]);
   }
   assert(false, 404, "NOT_FOUND", "Endpoint or method not found.");

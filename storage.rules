@@ -1,7 +1,0 @@
-rules_version = '2';
-service firebase.storage {
-  match /b/{bucket}/o {
-    // Private delivery through authenticated REST; no public tokens or client paths.
-    match /{allPaths=**} { allow read, write: if false; }
-  }
-}

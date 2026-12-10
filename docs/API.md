@@ -9,7 +9,7 @@ Success: `{"success":true,"data":...}`. Error:
 `{"success":false,"error":{"code":"VALIDATION_ERROR","message":"..."}}`.
 Creation returns 201; reads/updates and idempotent balance initialization return 200. Errors include 400 validation,
 401 session, 403 permission, 404 missing resource/route, 409 conflict, 413 upload
-limit and sanitized 500 service/configuration failure. Unknown route/method combinations return 404; unsupported HTTP verbs are rejected by Next.js with 405.
+limit, 503 file-storage unavailability and sanitized 500 internal failures. Unknown route/method combinations return 404; unsupported HTTP verbs are rejected by Next.js with 405.
 No tokens, private keys or stack traces are returned.
 
 ## Routes
@@ -53,6 +53,7 @@ No tokens, private keys or stack traces are returned.
 | GET    | `/files`                      | Own metadata or admin organization's metadata                           |
 | POST   | `/files`                      | Multipart `file`, `purpose`, optional employeeId/requestId              |
 | GET    | `/files/:id`                  | Authorized private bytes; `?metadata=true` returns JSON metadata        |
+| PATCH  | `/files/:id`                  | Authorized owner/admin; multipart replacement with stable URL           |
 | DELETE | `/files/:id`                  | Authorized owner/admin; branding deletion admin only                    |
 
 Request listing filters: `mine=true`, `status` (PENDING, APPROVED, REJECTED,
@@ -87,8 +88,8 @@ status or deduction amount is accepted when submitting leave. `paid`, `days`,
 all initialized types and preserve enough used allocation for reservations.
 
 File purposes: `profile`, `documents`, `attachments` (requestId required),
-`branding` (admin). employeeId defaults to self and may target another employee
-only for an administrator. 5 MiB maximum, validated PNG/JPEG/WebP/PDF; profile
+`medical` (requestId required), `branding` (admin). employeeId defaults to self and may target another employee
+only for an administrator. Limits default to 2 MiB for profile/logo images and 5 MiB for documents/attachments/medical certificates. Validate extension, MIME and content for PNG/JPEG/WebP/PDF; profile
 and branding require images. Private images use authenticated fetch + local blob
 URLs in the UI. Metadata never supplies a public download URL.
 

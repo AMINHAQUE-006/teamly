@@ -28,11 +28,11 @@ All authenticated responses use private/no-store caching.
   name, time zone, working days, logo file ID, revision.
 - Subcollections: `employees/{uid}`, `departments/{id}`, `leaveTypes/{code}`,
   `leaveBalances/{uid_year}`, `leaveRequests/{id}`, `notifications/{request_action}`,
-  `files/{uuid}`.
+  `files/{id}` and `fileCleanup/{gridfsId}`.
 
 No global employee query is used for authorization. Resource IDs resolve inside
 the actor's organization. A foreign organization ID is never accepted from input.
-All direct browser Firestore and Storage reads/writes are denied by rules. Admin
+All direct browser Firestore reads/writes are denied by rules. Admin
 SDK bypasses those rules, so authorization is mandatory in every service path.
 Queries use one indexed equality filter and bounded in-memory filtering; no
 composite indexes are currently needed. `firestore.indexes.json` is intentionally
@@ -85,18 +85,28 @@ private documents or balances. Ordinary employees cannot list employee profiles.
 
 ## Files
 
-Central Storage service uses random IDs under `organizations/{org}/employees/{uid}/`
-(profile/documents), `leave-requests/{request}/attachments/`, or `branding/`.
-File metadata is server-only Firestore data. Validate a maximum 5 MiB, content type
-and file signatures (PNG, JPEG, WebP, PDF). SVG/HTML/executables are rejected.
-Documents are streamed through authenticated REST with private/no-store and
-attachment disposition; no public URLs, download tokens or signed URLs are issued.
-Employees access their own documents/request attachments and organization branding;
-administrators access their organization. Branding changes require administrators.
-Deletion is limited to authorized files; it does not delete employees or requests.
-File bytes and metadata span two services, so upload cleans up a new object if
-metadata creation fails. Operators should review orphan objects after service outages.
-Signature checks are not malware scanning; operators should add scanning if needed.
+MongoDB GridFS is the only binary store. A lazy MongoClient pool is cached across
+hot reload. The official mongodb driver streams bytes into GridFS files/chunks;
+the server never puts Base64 files in Firestore. Firebase Auth and Firestore
+initialization and seeding have no MongoDB dependency.
+
+The existing authenticated /api/v1/files routes delegate to the centralized
+storage service. Profiles, logos, employee documents, leave attachments and medical
+certificates share validation and ownership checks. Defaults are 2 MiB for images
+used as profiles/logos and 5 MiB for other categories. Limits are configurable.
+
+Firestore stores stable logical IDs, current MongoDB file IDs, revisions, category,
+organization/owner, safe metadata and parent summaries. A transaction publishes
+metadata and references together after a successful GridFS upload. Replacement uses
+a revision check; deletion unlinks references before physical cleanup. Durable,
+organization-scoped cleanup markers handle cross-store outages and interrupted
+uploads without deleting an active reference. See STORAGE.md for lifecycle details
+and the dry-run cleanup command.
+
+Files are private and streamed through bearer-authenticated REST. Clients never
+receive MongoDB credentials or connect to it. Organization logos are visible to
+members and writable only by administrators; other documents are owner/admin only.
+Validation checks extension, MIME, signatures and trailers. It is not antivirus.
 
 ## Capacity and deployment
 

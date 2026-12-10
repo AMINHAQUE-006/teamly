@@ -32,26 +32,22 @@ export function validateProject(env = process.env) {
   if (!/^[a-z][a-z0-9-]{4,62}$/.test(projectId))
     throw new Error("Invalid Firebase project ID.");
   const emulator = Boolean(
-    env.FIREBASE_AUTH_EMULATOR_HOST ||
-    env.FIRESTORE_EMULATOR_HOST ||
-    env.FIREBASE_STORAGE_EMULATOR_HOST,
+    env.FIREBASE_AUTH_EMULATOR_HOST || env.FIRESTORE_EMULATOR_HOST,
   );
   if (
     emulator &&
     (!projectId.startsWith("demo-") ||
       !env.FIREBASE_AUTH_EMULATOR_HOST ||
-      !env.FIRESTORE_EMULATOR_HOST ||
-      !env.FIREBASE_STORAGE_EMULATOR_HOST)
+      !env.FIRESTORE_EMULATOR_HOST)
   ) {
     throw new Error(
-      "Use a demo-* project and all three emulators together to avoid live service access.",
+      "Use a demo-* project and both Auth and Firestore emulators together to avoid live service access.",
     );
   }
   if (emulator) {
     for (const [field, port] of [
       ["FIREBASE_AUTH_EMULATOR_HOST", 9099],
       ["FIRESTORE_EMULATOR_HOST", 8080],
-      ["FIREBASE_STORAGE_EMULATOR_HOST", 9199],
     ]) {
       if (
         !["127.0.0.1", "localhost"].some(
@@ -74,17 +70,7 @@ export function validateProject(env = process.env) {
     !env.FIREBASE_CLIENT_EMAIL.endsWith(`@${projectId}.iam.gserviceaccount.com`)
   )
     throw new Error("Service account must belong to the configured project.");
-  const bucket = env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
-  if (
-    bucket &&
-    ![`${projectId}.firebasestorage.app`, `${projectId}.appspot.com`].includes(
-      bucket,
-    )
-  )
-    throw new Error(
-      "Storage bucket must be the configured project's default bucket.",
-    );
-  return { projectId, emulator, storageBucket: bucket };
+  return { projectId, emulator };
 }
 
 export function getAdminApp() {
@@ -103,7 +89,6 @@ export function getAdminApp() {
   return initializeApp(
     {
       projectId: config.projectId,
-      storageBucket: config.storageBucket,
       ...(credential && { credential }),
     },
     "teamly",

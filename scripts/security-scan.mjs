@@ -4,7 +4,7 @@ const checks = [
   ["private key", /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/],
   ["AWS access key", /AKIA[A-Z0-9]{16}/],
   ["GitHub token", /gh[pousr]_[A-Za-z0-9]{30,}/],
-  ["MongoDB connection string", /mongodb(?:\+srv)?:\/\/[^\s]+/],
+  ["MongoDB credentials", /mongodb(?:\+srv)?:\/\/[^\s"'<>]+:[^\s"'<>]+@/],
   ["embedded Firebase client key", /AIza[0-9A-Za-z_-]{30,}/],
 ];
 let failures = 0;
@@ -33,7 +33,7 @@ for (const file of files) {
     }
   if (
     (text.includes('"use client"') || text.includes("'use client'")) &&
-    /from ["'](?:firebase-admin|@\/firebase\/(?:server|admin-config))/.test(
+    /from ["'](?:mongodb|firebase-admin|@\/lib\/storage|@\/services\/storage|@\/firebase\/(?:server|admin-config))/.test(
       text,
     )
   ) {

@@ -25,7 +25,7 @@ Findings:
 - No AWS SDK or active S3 implementation is present in this checkout. There is
   therefore no existing AWS file store to contact or migrate.
 - CI writes a bulk BUILD_ENV secret and builds against external configuration.
-- There are no automated tests or production Firestore/Storage rules.
+- There are no automated tests or production Firestore access rules.
 - Root `.env` is ignored and contains legacy Firebase/server and MongoDB
   configuration. Values are never printed. It must be replaced before use.
 - `.firebaserc` and messaging worker are tracked infrastructure configuration.
@@ -36,7 +36,7 @@ TanStack Query. Keep organization paths for isolation; remove subdomain routing,
 numeric privilege levels, attendance ID cards/certificates, birthday jobs, bulk
 spreadsheet import and optional push infrastructure. Retain in-app notifications.
 Use Firebase bearer tokens with server-side membership verification, private
-Storage delivery and deny direct client database/storage writes.
+GridFS delivery and deny direct client database/storage writes.
 
 Leave policy: preserve inclusive calendar-day calculation as the default. Add an
 explicit organization working-day policy for new requests; snapshots preserve

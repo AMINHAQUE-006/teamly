@@ -196,7 +196,7 @@ export default function Settings() {
               } catch {}
             }}
           >
-            <Field label="Logo image (up to 5 MiB)">
+            <Field label="Logo image (2 MiB default limit)">
               <Input
                 type="file"
                 required

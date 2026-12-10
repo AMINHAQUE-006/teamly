@@ -17,10 +17,15 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      - run: npm run typecheck
       - run: npm run security:scan
       - run: npm audit --audit-level=high
       - run: npm run build
   emulator-verification:
+    env:
+      MONGODB_URI: ${{ secrets.MONGODB_TEST_URI }}
+      MONGODB_DB_NAME: teamly_test
+      MONGODB_BUCKET_NAME: teamly_test_files
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

@@ -209,21 +209,14 @@ test("project safeguards reject mismatch, incomplete emulator setup and foreign 
       FIREBASE_PRIVATE_KEY: "placeholder",
     }),
   );
-  assert.throws(() =>
-    validateProject({
-      ...env,
-      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: "foreign.appspot.com",
-    }),
-  );
 });
-test("all three local emulators require a demo project", () => {
+test("both local Firebase emulators require a demo project", () => {
   const env = {
     FIREBASE_PROJECT_ID: "demo-teamly",
     TEAMLY_ALLOWED_FIREBASE_PROJECT_ID: "demo-teamly",
     NEXT_PUBLIC_FIREBASE_PROJECT_ID: "demo-teamly",
     FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9099",
     FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080",
-    FIREBASE_STORAGE_EMULATOR_HOST: "127.0.0.1:9199",
   };
   assert.equal(validateProject(env).emulator, true);
   assert.throws(() =>

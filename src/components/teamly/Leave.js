@@ -102,7 +102,7 @@ function Review({ request, review, onClose }) {
   async function upload(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    form.set("purpose", "attachments");
+    form.set("purpose", form.get("purpose") || "attachments");
     form.set("requestId", request.id);
     try {
       await action.mutateAsync({ path: "files", body: form });
@@ -210,6 +210,12 @@ function Review({ request, review, onClose }) {
           </Button>
         )}
         <form onSubmit={upload} className="flex flex-wrap items-end gap-3">
+          <Field label="Attachment category">
+            <select name="purpose" className={selectClass}>
+              <option value="attachments">Leave attachment</option>
+              <option value="medical">Medical certificate</option>
+            </select>
+          </Field>
           <Field label="Attach a private document (up to 5 MiB)">
             <Input
               name="file"

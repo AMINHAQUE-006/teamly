@@ -1,3 +1,9 @@
+import nextEnv from "@next/env";
+import {
+  mongoStorage,
+  closeMongoStorage,
+} from "../src/lib/storage/mongodb.mjs";
+nextEnv.loadEnvConfig(process.cwd());
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -13,10 +19,8 @@ Object.assign(process.env, {
   FIREBASE_PROJECT_ID: "demo-teamly",
   TEAMLY_ALLOWED_FIREBASE_PROJECT_ID: "demo-teamly",
   NEXT_PUBLIC_FIREBASE_PROJECT_ID: "demo-teamly",
-  NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: "demo-teamly.firebasestorage.app",
   FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9099",
   FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080",
-  FIREBASE_STORAGE_EMULATOR_HOST: "127.0.0.1:9199",
   TEAMLY_ORGANIZATION_ID: `integration-${runId}`,
   TEAMLY_ADMIN_NAME: "Amin",
   TEAMLY_ADMIN_EMAIL: primaryEmail,
@@ -29,12 +33,13 @@ const app = getAdminApp(),
   auth = getAuth(app),
   db = getFirestore(app);
 let count = 0;
+const testGridfsIds = new Set();
 function check(label) {
   console.log(`PASS ${++count}: ${label}`);
 }
 async function script(file) {
   const child = spawn(process.execPath, [file], {
-    env: process.env,
+    env: { ...process.env, MONGODB_URI: "unavailable-for-initialization-test" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let output = "";
@@ -271,44 +276,111 @@ try {
     .collection("employees")
     .doc(outsider.uid)
     .set({ active: true, role: "admin", name: "Outside" });
+  const outsideToken = await tokenFor(outsider);
   assert.equal(
-    (await call(`leave/requests/${leave.id}`, await tokenFor(outsider))).status,
+    (await call(`leave/requests/${leave.id}`, outsideToken)).status,
     404,
   );
   check("cross-organization resources are inaccessible");
-  const form = new FormData();
-  form.set("purpose", "documents");
-  form.set(
-    "file",
-    new Blob(["%PDF-1.4\nlocal emulator fixture"], { type: "application/pdf" }),
-    "fixture.pdf",
-  );
-  const uploaded = await call("files", token, "POST", form);
-  assert.equal(uploaded.status, 201);
-  assert.equal(
-    (await call(`files/${uploaded.data.id}?metadata=true`, otherToken)).status,
-    403,
-  );
-  const download = await fetch(base + `files/${uploaded.data.id}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  assert.equal(download.status, 200);
-  assert.ok((await download.text()).startsWith("%PDF-"));
-  const invalid = new FormData();
-  invalid.set("purpose", "documents");
-  invalid.set(
-    "file",
-    new Blob(["not a PDF"], { type: "application/pdf" }),
-    "invalid.pdf",
-  );
-  assert.equal((await call("files", token, "POST", invalid)).status, 400);
-  assert.equal(
-    (await call(`files/${uploaded.data.id}`, token, "DELETE")).status,
-    200,
-  );
-  check(
-    "private Storage upload, retrieval, ownership, validation and deletion work",
-  );
+  if (process.env.MONGODB_URI) {
+    const form = new FormData();
+    form.set("purpose", "documents");
+    form.set(
+      "file",
+      new Blob(["%PDF-1.4\nlocal emulator fixture\n%%EOF\n"], {
+        type: "application/pdf",
+      }),
+      "fixture.pdf",
+    );
+    assert.equal((await call("files", null, "POST", form)).status,401);
+    const uploaded = await call("files", token, "POST", form);
+    assert.equal(uploaded.status, 201);
+    testGridfsIds.add(uploaded.data.gridfsId);
+    assert.equal((await call(`files/${uploaded.data.id}?metadata=true`, outsideToken)).status,404);
+    assert.equal(
+      (await call(`files/${uploaded.data.id}?metadata=true`, otherToken))
+        .status,
+      403,
+    );
+    const download = await fetch(base + `files/${uploaded.data.id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(download.status, 200);
+    assert.ok((await download.text()).startsWith("%PDF-"));
+    const invalid = new FormData();
+    invalid.set("purpose", "documents");
+    invalid.set(
+      "file",
+      new Blob(["not a PDF"], { type: "application/pdf" }),
+      "invalid.pdf",
+    );
+    assert.equal((await call("files", token, "POST", invalid)).status, 400);
+    assert.equal(uploaded.data.provider, "gridfs");
+    assert.match(uploaded.data.gridfsId, /^[a-f0-9]{24}$/);
+    const originalGridfsId = uploaded.data.gridfsId;
+    const replacementForm = new FormData();
+    replacementForm.set(
+      "file",
+      new Blob(["%PDF-1.4\nreplacement fixture\n%%EOF\n"], {
+        type: "application/pdf",
+      }),
+      "replacement.pdf",
+    );
+    assert.equal(
+      (
+        await call(
+          `files/${uploaded.data.id}`,
+          otherToken,
+          "PATCH",
+          replacementForm,
+        )
+      ).status,
+      403,
+    );
+    assert.equal(
+      (await call(`files/${uploaded.data.id}`, otherToken, "DELETE")).status,
+      403,
+    );
+    const replacement = await call(
+      `files/${uploaded.data.id}`,
+      token,
+      "PATCH",
+      replacementForm,
+    );
+    assert.equal(replacement.status, 200);
+    testGridfsIds.add(replacement.data.gridfsId);
+    assert.equal(replacement.data.id, uploaded.data.id);
+    assert.notEqual(replacement.data.gridfsId, originalGridfsId);
+    const storedParent = (
+      await org.collection("employees").doc(firstUser.uid).get()
+    ).data();
+    assert.equal(
+      storedParent.documentFiles[uploaded.data.id].gridfsId,
+      replacement.data.gridfsId,
+    );
+    const storage = await mongoStorage();
+    assert.equal(
+      await storage.bucket
+        .find({
+          _id: (await import("mongodb")).ObjectId.createFromHexString(
+            originalGridfsId,
+          ),
+        })
+        .next(),
+      null,
+    );
+    assert.equal(
+      (await call(`files/${uploaded.data.id}`, token, "DELETE")).status,
+      200,
+    );
+    check(
+      "GridFS upload, streaming, replacement, ownership, validation and deletion work",
+    );
+  } else {
+    console.log(
+      "SKIP GridFS integration: configure MONGODB_URI to test file operations.",
+    );
+  }
   const notes = await call("notifications", token);
   assert.ok(notes.data.items.length > 0);
   assert.equal(
@@ -339,13 +411,10 @@ try {
   const { initializeApp } = await import("firebase/app");
   const { getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc } =
     await import("firebase/firestore");
-  const { getStorage, connectStorageEmulator, ref, uploadBytes } =
-    await import("firebase/storage");
   const client = initializeApp(
     {
       projectId: "demo-teamly",
       apiKey: "demo-key",
-      storageBucket: "demo-teamly.firebasestorage.app",
     },
     "rules-test",
   );
@@ -357,24 +426,33 @@ try {
       organizationId: "integration",
     }),
   );
-  const storage = getStorage(client);
-  connectStorageEmulator(storage, "127.0.0.1", 9199);
-  await assert.rejects(
-    uploadBytes(
-      ref(storage, "organizations/integration/bypass"),
-      new Uint8Array([1]),
-    ),
-  );
-  check(
-    "deployed emulator Firestore and Storage rules deny direct client access",
-  );
+  check("deployed emulator Firestore rules deny direct client access");
   await (await import("firebase/firestore")).terminate(firestore);
   await (await import("firebase/app")).deleteApp(client);
   console.log(
-    `Integration verification completed: ${count} checks passed using local demo emulators only.`,
+    `Integration verification completed: ${count} checks passed; Firebase used local emulators, file tests used configured MongoDB.`,
   );
 } finally {
   server.kill();
+  if (process.env.MONGODB_URI) {
+    try {
+      const storage = await mongoStorage();
+      for (const id of testGridfsIds) {
+        const objectId = (await import("mongodb")).ObjectId.createFromHexString(
+          id,
+        );
+        const file = await storage.bucket
+          .find({ _id: objectId, "metadata.organizationId": org.id })
+          .next();
+        if (file) await storage.bucket.delete(file._id);
+      }
+    } catch {
+      console.error(
+        "Test file cleanup pending; inspect only this test organization's cleanup records.",
+      );
+    }
+    await closeMongoStorage();
+  }
   await db.terminate();
   await (await import("firebase-admin/app")).deleteApp(app);
 }

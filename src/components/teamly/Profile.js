@@ -84,7 +84,7 @@ export default function Profile() {
                 <option value="documents">Employee document</option>
               </select>
             </Field>
-            <Field label="File (PNG, JPEG, WebP or PDF, up to 5 MiB)">
+            <Field label="File (profile: 2 MiB; documents: 5 MiB default)">
               <Input
                 type="file"
                 required
