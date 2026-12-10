@@ -1,7 +1,10 @@
+import { createHash } from "node:crypto";
 import { applicationDefault, cert, getApps, initializeApp } from "firebase-admin/app";
 
 export function validateProject(env = process.env) {
   const projectId = env.FIREBASE_PROJECT_ID;
+  const retiredFingerprints = ["7d959e7209a9b94b8985335a6e9bc28e2df997631143b4fc92e8e4d2de2ac7a9"];
+  if (projectId && retiredFingerprints.includes(createHash("sha256").update(projectId).digest("hex"))) throw new Error("The retired Firebase project is blocked. Configure your own new project.");
   if (!projectId || projectId !== env.TEAMLY_ALLOWED_FIREBASE_PROJECT_ID ||
       projectId !== env.NEXT_PUBLIC_FIREBASE_PROJECT_ID) {
     throw new Error("Configure matching FIREBASE_PROJECT_ID, TEAMLY_ALLOWED_FIREBASE_PROJECT_ID and NEXT_PUBLIC_FIREBASE_PROJECT_ID for your new Teamly project.");
