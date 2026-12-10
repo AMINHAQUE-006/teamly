@@ -1,53 +1,57 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Teamly
 
-## Getting Started
+**Plan together. Work better.**
 
-First, run the development server:
+Teamly is a Firebase-first employee leave and department availability MVP owned by
+Amin. Administrators manage employees, departments, leave types and balances,
+review requests with staffing warnings, and configure organization policies.
+Employees request leave, follow decisions, view balances and coordinate absences.
+Private files and in-app notifications are included.
 
-```bash
+JavaScript / Next.js App Router / React / Tailwind/Radix UI / TanStack Query ?
+Firebase Authentication / Cloud Firestore / Firebase Storage.
+
+```sh
+git clone https://github.com/AMINHAQUE-006/temp.git
+cd temp
+git switch refactor/teamly-mvp
+npm ci
+cp .env.example .env.local
+# Configure your NEW Firebase project and Amin's real administrator email.
+npm run setup:admin
+# Optional fictional, non-login demonstration records:
+npm run seed:demo
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+On PowerShell, use `Copy-Item .env.example .env.local` instead of `cp` if needed.
+Node.js 22 LTS or newer and npm are required. Firebase CLI emulator workflows also
+need Java 21. Builds require no Firebase credentials and make no database calls.
+Runtime authenticated features require your configured project or all three local
+emulators. Blank configuration displays setup instructions on the sign-in page.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+Read [setup and deployment](docs/SETUP.md), [REST API](docs/API.md),
+[architecture and policies](docs/ARCHITECTURE.md), [credential migration](docs/CREDENTIALS.md),
+and [implementation report](docs/IMPLEMENTATION_REPORT.md).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```sh
+npm run lint
+npm test
+npm run security:scan
+npm run build
+npm start
+# With local emulators; see SETUP.md:
+npm run test:integration
+```
 
-## Learn More
+The default policy counts inclusive calendar days, preserving the prior behavior.
+Administrators can explicitly choose working weekdays; new requests snapshot the
+calculated dates. Paid leave is reserved on submission, refunded on rejection or
+cancellation, and never deducted again at approval. See policy details before use.
 
-To learn more about Next.js, take a look at the following resources:
+Production Firebase Storage requires the Blaze billing plan. Free usage allowances
+still exist; configure billing alerts and review usage. No paid third-party
+services, separate backend, AWS or GraphQL are required.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-
-## Error Code Mapping - IoT
-
-| Code  | Message      | Meaning                            |
-| ----- | ------------ | ---------------------------------- |
-| `E02` | `NoTenantID` | Tenant ID not available            |
-| `E03` | `NoTenant`   | Tenant not found                   |
-| `E04` | `BadAuth`    | Invalid or expired IoT token       |
-| `E05` | `BadInput`   | Missing employeeId or shiftCode    |
-| `E06` | `NoShift`    | Shift not found                    |
-| `E07` | `NoUser`     | Employee not found                 |
-| `E08` | `DoneToday`  | Entry & exit already marked        |
-| `E09` | `TooSoon`    | Exit attempted within 5 minutes of entry |
-| `E10` | `TooLate`    | Trying entry after shift end       |
-| `E99` | `ServerErr`  | Unexpected server-side error       |
-| `S01` | `Entry OK`   | Entry marked successfully          |
-| `S02` | `Exit OK`    | Exit marked successfully           |
+Future work includes holiday calendars, half days, manager approvals, integrations,
+advanced reporting and multi-organization onboarding. These are not part of this MVP.
