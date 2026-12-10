@@ -1,4 +1,6 @@
-import { loadEnvConfig } from "@next/env";
+import nextEnv from "@next/env";
+const { loadEnvConfig } = nextEnv;
+import { deleteApp, getApps } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { getAdminApp, validateProject } from "../src/firebase/admin-config.mjs";
@@ -13,4 +15,5 @@ export function context() {
 export async function run(task) {
   try { await task(); }
   catch (error) { console.error("Initialization failed.", error.code ? `Code: ${error.code}` : "Check configuration and target organization ownership. No credentials are logged."); process.exitCode = 1; }
+  finally { for (const app of getApps()) { await getFirestore(app).terminate().catch(() => {}); await deleteApp(app); } }
 }

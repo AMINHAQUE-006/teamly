@@ -13,8 +13,9 @@ export async function getAvailability(actor, params) {
     proposed = await get(actor.org.collection("leaveRequests"), params.get("requestId"));
     assert(proposed.status === "PENDING", 409, "INVALID_TRANSITION", "Preview a pending request.");
   }
+  const effectiveDepartment = proposed ? employees.find(e => e.id === proposed.employeeId)?.departmentId : params.get("departmentId");
   return dates.flatMap(date => availabilityForDate(employees, departments, requests, date, proposed))
-    .filter(row => !params.get("departmentId") || row.departmentId === params.get("departmentId"));
+    .filter(row => !effectiveDepartment || row.departmentId === effectiveDepartment);
 }
 export async function dashboard(actor) {
   const settings = (await actor.org.get()).data();

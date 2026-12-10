@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useAllEmployeesLeaveBalance, useUpdateLeaveBalance } from "@/hooks/rest/leave";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AdminOnly, Empty, Field, Heading, Pager, Panel, selectClass, State, useAction, useResource } from "./shared";
+import { AdminOnly, Empty, Field, Heading, Pager, Panel, State, useAction, useResource } from "./shared";
 function BalanceEditor({ balance }) {
   const update = useUpdateLeaveBalance();
   return <form className="space-y-3" onSubmit={event => { event.preventDefault(); const form = new FormData(event.currentTarget); update.mutate({ id: balance.id, leaves: balance.leaves.map(l => ({ leaveTypeCode: l.leaveTypeCode, allocated: Number(form.get(`${l.leaveTypeCode}_allocated`)), balance: Number(form.get(`${l.leaveTypeCode}_balance`)) })) }); }}><div className="grid gap-3">{balance.leaves.map(l => <div key={`${balance.updatedAt}-${l.leaveTypeCode}`} className="grid grid-cols-[1fr_100px_100px] items-end gap-3"><strong className="pb-2 text-sm">{l.leaveTypeCode}</strong><Field label="Allocated"><Input type="number" min={0} max={366} required name={`${l.leaveTypeCode}_allocated`} defaultValue={l.allocated} /></Field><Field label="Available"><Input type="number" min={0} max={366} required name={`${l.leaveTypeCode}_balance`} defaultValue={l.balance} /></Field></div>)}</div>{update.error && <p className="text-sm text-destructive" role="alert">{update.error.message}</p>}<Button size="sm" disabled={update.isPending || !balance.leaves.length}>Save balance</Button>{update.isSuccess && <p role="status" className="text-sm">Balance saved.</p>}</form>;

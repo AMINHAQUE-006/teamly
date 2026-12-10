@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Image from "next/image";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api/client";
@@ -19,4 +20,18 @@ export function PrivateFileButton({ file }) {
   const [pending, setPending] = useState(false);
   async function download() { setPending(true); try { const blob = await api(`files/${file.id}`, { binary: true }); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = file.name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 10000); } catch (e) { toast.error(e.message); } finally { setPending(false); } }
   return <Button size="sm" variant="outline" disabled={pending} onClick={download}>{pending ? "Downloading..." : file.name}</Button>;
+}
+
+export function PrivateImage({ fileId, alt, size = 44 }) {
+  const [source, setSource] = useState(null);
+  useEffect(() => {
+    if (!fileId) return;
+    const controller = new AbortController(); let url;
+    api(`files/${fileId}`, { binary: true, signal: controller.signal }).then(blob => {
+      if (controller.signal.aborted) return;
+      url = URL.createObjectURL(blob); setSource(url);
+    }).catch(() => {});
+    return () => { controller.abort(); if (url) URL.revokeObjectURL(url); };
+  }, [fileId]);
+  return source ? <Image unoptimized src={source} width={size} height={size} alt={alt} className="rounded-md object-cover" /> : null;
 }

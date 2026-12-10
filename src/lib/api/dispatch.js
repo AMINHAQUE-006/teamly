@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { arrayUnion } from "firebase-admin/firestore";
-import { assert, todayIn } from "@/lib/domain.mjs";
+import { assert } from "@/lib/domain.mjs";
 import { body, get, id, list, now, paginate, requireAdmin } from "./server";
 import * as schema from "@/lib/validation/schemas";
 import { createEmployee, publicEmployees, saveDepartment, updateEmployee } from "@/services/employee.service";
@@ -38,7 +38,7 @@ export async function dispatch(request, actor, path) {
   if (is("POST", "departments")) return saveDepartment(actor, null, await body(request, schema.departmentSchema));
   if (path[0] === "departments" && path.length === 2) {
     if (method === "GET") return get(actor.org.collection("departments"), path[1]);
-    if (method === "PATCH") return saveDepartment(actor, path[1], await body(request, schema.departmentSchema.partial()));
+    if (method === "PATCH") return saveDepartment(actor, path[1], await body(request, schema.departmentPatch));
     if (method === "DELETE") return saveDepartment(actor, path[1], {}, true);
   }
   if (is("GET", "leave/types")) return list(actor.org.collection("leaveTypes"));
@@ -49,7 +49,7 @@ export async function dispatch(request, actor, path) {
   }
   if (path[0] === "leave" && path[1] === "types" && path.length === 3 && ["PATCH", "DELETE"].includes(method)) {
     requireAdmin(actor); const ref = actor.org.collection("leaveTypes").doc(id(path[2]));
-    const values = method === "DELETE" ? { active: false } : await body(request, schema.leaveTypeSchema.omit({ code: true, paid: true }).partial());
+    const values = method === "DELETE" ? { active: false } : await body(request, schema.leaveTypePatch);
     await get(actor.org.collection("leaveTypes"), path[2]); await ref.update({ ...values, updatedAt: now() });
     return get(actor.org.collection("leaveTypes"), path[2]);
   }
