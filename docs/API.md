@@ -7,7 +7,7 @@ means the trusted employee record role, never a request field or arbitrary claim
 
 Success: `{"success":true,"data":...}`. Error:
 `{"success":false,"error":{"code":"VALIDATION_ERROR","message":"..."}}`.
-Creation returns 201; reads/updates return 200. Errors include 400 validation,
+Creation returns 201; reads/updates and idempotent balance initialization return 200. Errors include 400 validation,
 401 session, 403 permission, 404 missing resource/route, 409 conflict, 413 upload
 limit and sanitized 500 service/configuration failure. Unknown route/method combinations return 404; unsupported HTTP verbs are rejected by Next.js with 405.
 No tokens, private keys or stack traces are returned.

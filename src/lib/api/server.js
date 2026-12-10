@@ -137,7 +137,10 @@ export function errorResponse(error) {
   const known = error instanceof AppError;
   const conflict =
     [6, 10, "ABORTED", "aborted"].includes(error.code) ||
-    (error.code === 3 && /Transaction is invalid or closed/.test(error.details || error.message || "")) ||
+    (error.code === 3 &&
+      /Transaction is invalid or closed/.test(
+        error.details || error.message || "",
+      )) ||
     error.code === "auth/email-already-exists" ||
     error.code === "auth/uid-already-exists";
   if (!known && !conflict)

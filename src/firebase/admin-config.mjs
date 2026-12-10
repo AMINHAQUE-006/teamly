@@ -48,8 +48,19 @@ export function validateProject(env = process.env) {
     );
   }
   if (emulator) {
-    for (const [field, port] of [["FIREBASE_AUTH_EMULATOR_HOST", 9099], ["FIRESTORE_EMULATOR_HOST", 8080], ["FIREBASE_STORAGE_EMULATOR_HOST", 9199]]) {
-      if (!["127.0.0.1", "localhost"].some(host => env[field] === `${host}:${port}`)) throw new Error("Use a demo-project emulator on the documented local ports only.");
+    for (const [field, port] of [
+      ["FIREBASE_AUTH_EMULATOR_HOST", 9099],
+      ["FIRESTORE_EMULATOR_HOST", 8080],
+      ["FIREBASE_STORAGE_EMULATOR_HOST", 9199],
+    ]) {
+      if (
+        !["127.0.0.1", "localhost"].some(
+          (host) => env[field] === `${host}:${port}`,
+        )
+      )
+        throw new Error(
+          "Use a demo-project emulator on the documented local ports only.",
+        );
     }
   }
   if (!emulator && projectId.startsWith("demo-"))

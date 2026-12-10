@@ -66,8 +66,8 @@ Firebase local state and debug files are ignored. Never put credentials into see
 fixtures, reports, commits, test output, NEXT_PUBLIC variables or BUILD_ENV secrets.
 
 Run `npm run security:scan` and inspect `git diff --cached --name-only` before pushing.
-The scanner reports paths/types without printing matched values. It covers source,
-public assets, scripts, fixtures and workflows. It is a lightweight check, not a
+The scanner reports paths/types without printing matched values. It covers tracked and unignored source, root/hidden configuration, documentation,
+public assets, scripts, fixtures, workflows and the lockfile. It is a lightweight check, not a
 replacement for repository secret scanning. .env values should be reviewed locally
 without posting them in issues or chat.
 

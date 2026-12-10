@@ -142,8 +142,7 @@ try {
   const firstUser = await auth.getUser(first.data.id),
     secondUser = await auth.getUser(second.data.id);
   let token = await tokenFor(firstUser);
-  const
-    otherToken = await tokenFor(secondUser);
+  const otherToken = await tokenFor(secondUser);
   assert.equal((await call("employees", token)).status, 403);
   assert.equal(
     (await call("me", token, "PATCH", { role: "admin" })).status,

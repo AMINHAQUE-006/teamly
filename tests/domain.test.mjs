@@ -226,5 +226,10 @@ test("all three local emulators require a demo project", () => {
     FIREBASE_STORAGE_EMULATOR_HOST: "127.0.0.1:9199",
   };
   assert.equal(validateProject(env).emulator, true);
-  assert.throws(() => validateProject({ ...env, FIRESTORE_EMULATOR_HOST: "remote.example.invalid:8080" }));
+  assert.throws(() =>
+    validateProject({
+      ...env,
+      FIRESTORE_EMULATOR_HOST: "remote.example.invalid:8080",
+    }),
+  );
 });

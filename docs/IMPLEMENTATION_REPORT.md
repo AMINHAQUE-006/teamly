@@ -66,18 +66,18 @@ The complete created/modified/deleted file inventory and dependency changes are 
 
 Key created areas:
 
-| Area | Files |
-|---|---|
-| REST boundary | src/app/api/v1/[...path]/route.js; src/lib/api/server.js, dispatch.js, client.js |
-| Services | src/services/employee.service.js, leave.service.js, availability.service.js, storage.service.js |
-| Validation/domain | src/lib/domain.mjs; src/lib/validation/schemas.js |
-| UI | src/components/teamly/*; src/components/AuthForm.js; src/app/(workspace)/* |
-| Data hooks | src/hooks/rest/leave.js |
-| Independent Admin config | src/firebase/admin-config.mjs |
-| Initialization | scripts/environment.mjs, setup-admin.mjs; replaced seed-demo.mjs and fixtures |
-| Infrastructure | .env.example; firestore.rules; storage.rules; firestore.indexes.json |
-| Verification | tests/domain.test.mjs; tests/validation.test.mjs; scripts/integration.mjs; security-scan.mjs |
-| Documentation | AUDIT.md; SETUP.md; API.md; CREDENTIALS.md; ARCHITECTURE.md; this report and manifest |
+| Area                     | Files                                                                                           |
+| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| REST boundary            | src/app/api/v1/[...path]/route.js; src/lib/api/server.js, dispatch.js, client.js                |
+| Services                 | src/services/employee.service.js, leave.service.js, availability.service.js, storage.service.js |
+| Validation/domain        | src/lib/domain.mjs; src/lib/validation/schemas.js                                               |
+| UI                       | src/components/teamly/_; src/components/AuthForm.js; src/app/(workspace)/_                      |
+| Data hooks               | src/hooks/rest/leave.js                                                                         |
+| Independent Admin config | src/firebase/admin-config.mjs                                                                   |
+| Initialization           | scripts/environment.mjs, setup-admin.mjs; replaced seed-demo.mjs and fixtures                   |
+| Infrastructure           | .env.example; firestore.rules; storage.rules; firestore.indexes.json                            |
+| Verification             | tests/domain.test.mjs; tests/validation.test.mjs; scripts/integration.mjs; security-scan.mjs    |
+| Documentation            | AUDIT.md; SETUP.md; API.md; CREDENTIALS.md; ARCHITECTURE.md; this report and manifest           |
 
 Key modified files include package.json/lockfile, Firebase client/server, auth context,
 root/auth layouts and pages, manifest, next.config.mjs, firebase.json, .firebaserc,
@@ -185,19 +185,19 @@ emulator integration verification in a separate job. It does not deploy anything
 
 ## Verification
 
-| Check | Result |
-|---|---|
-| Clean npm ci | FINAL_INSTALL_RESULT |
-| Production build | Passed; 18 static/dynamic route entries generated without live Firebase configuration |
-| ESLint | Passed |
-| Unit tests | 19 passed: dates/policy, transitions, balance guards, role/membership, staffing, project safety and validation |
-| Local Firebase integration | 15 checks passed with Auth/Firestore/Storage emulators |
-| Browser workflows | Passed six workflow groups against local emulators; no page runtime errors |
-| Responsive/visual review | Desktop dashboard and 390px mobile calendar rendered and visually inspected; no page overflow |
-| Source security scan | Passed; no embedded matching credentials or obsolete runtime packages |
-| npm vulnerability review | 38 initial post-removal advisories reduced to zero by explicit compatible/patched upgrades |
-| Historical credential scan | Public worker configuration identified; no matching tracked private credential detected |
-| Hosted CI / production deployment | Not executed; requires Amin's repository/cloud environment |
+| Check                             | Result                                                                                                         |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Clean npm ci                      | Passed: clean locked installation completed; zero npm audit findings                                           |
+| Production build                  | Passed; 18 static/dynamic route entries generated without live Firebase configuration                          |
+| ESLint                            | Passed                                                                                                         |
+| Unit tests                        | 19 passed: dates/policy, transitions, balance guards, role/membership, staffing, project safety and validation |
+| Local Firebase integration        | 15 checks passed with Auth/Firestore/Storage emulators                                                         |
+| Browser workflows                 | Passed seven workflow groups against local emulators; no page runtime errors                                   |
+| Responsive/visual review          | Desktop dashboard and 390px mobile calendar rendered and visually inspected; no page overflow                  |
+| Source security scan              | Passed; no embedded matching credentials or obsolete runtime packages                                          |
+| npm vulnerability review          | 38 initial post-removal advisories reduced to zero by explicit compatible/patched upgrades                     |
+| Historical credential scan        | Public worker configuration identified; no matching tracked private credential detected                        |
+| Hosted CI / production deployment | Not executed; requires Amin's repository/cloud environment                                                     |
 
 The integration suite verifies repeated bootstrap/seed, JSON 401 responses, role
 forgery resistance, concurrent overlap prevention, one paid reservation, staffing
@@ -209,7 +209,7 @@ assertion. Contention/closed transaction failures return a safe retryable 409.
 
 Browser checks exercised admin login/dashboard, department/employee creation,
 balance initialization, employee navigation and leave submission, responsive team
-calendar, staffing warning and approval, notifications, logout and cancellation.
+calendar, staffing warning and approval, notifications, logout, cancellation and password-reset request/local code redemption.
 All browser identities/passwords were generated for local emulators; none were
 logged or committed. Screenshots contain fictional demo information only.
 

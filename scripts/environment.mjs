@@ -19,12 +19,17 @@ export async function run(task) {
   try {
     await task();
   } catch (error) {
-    const safeMessage = /^(Configure |Use a demo-|Invalid TEAMLY_|Supply both |Service account must |Storage bucket must |The retired Firebase |Primary administrator differs|Organization ownership conflict|User belongs |Administrator belongs |Run setup:admin|Fixture ID collides|demo-)/.test(error.message || "");
+    const safeMessage =
+      /^(Configure |Use a demo-|Invalid TEAMLY_|Supply both |Service account must |Storage bucket must |The retired Firebase |Primary administrator differs|Organization ownership conflict|User belongs |Administrator belongs |Run setup:admin|Fixture ID collides|demo-)/.test(
+        error.message || "",
+      );
     console.error(
       "Initialization failed.",
       error.code
         ? `Code: ${error.code}`
-        : safeMessage ? error.message : "Check configuration and target organization ownership. No credentials are logged.",
+        : safeMessage
+          ? error.message
+          : "Check configuration and target organization ownership. No credentials are logged.",
     );
     process.exitCode = 1;
   } finally {

@@ -9,18 +9,57 @@ const checks = [
 ];
 let failures = 0;
 // Include root/hidden config and docs; ignored local secrets are never printed.
-const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {encoding:"utf8", stdio:["ignore","pipe","ignore"]}).split("\0").filter(Boolean);
+const files = execFileSync(
+  "git",
+  ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+  { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+)
+  .split("\0")
+  .filter(Boolean);
 for (const file of files) {
   let bytes;
-  try { bytes = await readFile(file); } catch (error) { if (error.code === "ENOENT") continue; throw error; }
+  try {
+    bytes = await readFile(file);
+  } catch (error) {
+    if (error.code === "ENOENT") continue;
+    throw error;
+  }
   if (bytes.includes(0)) continue;
   const text = bytes.toString("utf8");
-  for (const [name, pattern] of checks) if (pattern.test(text)) { console.error(file + ": detected " + name + " (value redacted)"); failures++; }
-  if ((text.includes('"use client"') || text.includes("'use client'")) && /from ["'](?:firebase-admin|@\/firebase\/(?:server|admin-config))/.test(text)) { console.error(file + ": client imports a server SDK"); failures++; }
+  for (const [name, pattern] of checks)
+    if (pattern.test(text)) {
+      console.error(file + ": detected " + name + " (value redacted)");
+      failures++;
+    }
+  if (
+    (text.includes('"use client"') || text.includes("'use client'")) &&
+    /from ["'](?:firebase-admin|@\/firebase\/(?:server|admin-config))/.test(
+      text,
+    )
+  ) {
+    console.error(file + ": client imports a server SDK");
+    failures++;
+  }
 }
 const pkg = JSON.parse(await readFile("package.json", "utf8"));
-for (const name of Object.keys(pkg.dependencies || {})) if (/graphql|apollo|aws-sdk|mongoose/.test(name)) { console.error("Obsolete runtime dependency: " + name); failures++; }
+for (const name of Object.keys(pkg.dependencies || {}))
+  if (/graphql|apollo|aws-sdk|mongoose/.test(name)) {
+    console.error("Obsolete runtime dependency: " + name);
+    failures++;
+  }
 const lock = JSON.parse(await readFile("package-lock.json", "utf8"));
-for (const name of Object.keys(lock.packages || {})) if (/node_modules\/(?:@aws-sdk\/|@apollo\/|graphql(?:\/|$)|aws-sdk(?:\/|$)|mongoose(?:\/|$))/.test(name)) { console.error("Obsolete locked package: " + name); failures++; }
-console.log(failures ? failures + " security scan finding(s)." : "Security scan passed: no embedded credentials or obsolete runtime packages detected.");
+for (const name of Object.keys(lock.packages || {}))
+  if (
+    /node_modules\/(?:@aws-sdk\/|@apollo\/|graphql(?:\/|$)|aws-sdk(?:\/|$)|mongoose(?:\/|$))/.test(
+      name,
+    )
+  ) {
+    console.error("Obsolete locked package: " + name);
+    failures++;
+  }
+console.log(
+  failures
+    ? failures + " security scan finding(s)."
+    : "Security scan passed: no embedded credentials or obsolete runtime packages detected.",
+);
 process.exitCode = failures ? 1 : 0;
