@@ -57,6 +57,12 @@ export async function deleteFile(actor, fileId) {
   const metadata = await get(actor.org.collection("files"), fileId); authorize(actor, metadata);
   if (metadata.purpose === "branding") requireAdmin(actor);
   await storageBucket().file(metadata.objectPath).delete({ ignoreNotFound: true });
-  await actor.org.collection("files").doc(id(fileId)).delete();
+  await actor.db.runTransaction(async tx => {
+    const parent = metadata.purpose === "branding" ? actor.org : metadata.purpose === "profile" ? actor.org.collection("employees").doc(metadata.ownerId) : null;
+    const snap = parent ? await tx.get(parent) : null;
+    const field = metadata.purpose === "branding" ? "logoFileId" : "profileFileId";
+    if (snap?.data()?.[field] === fileId) tx.update(parent, { [field]: null });
+    tx.delete(actor.org.collection("files").doc(id(fileId)));
+  });
   return { id: fileId, deleted: true };
 }
