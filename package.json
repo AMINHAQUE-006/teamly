@@ -20,9 +20,13 @@
     "migrate:firestore": "node --conditions=react-server scripts/migrate-firestore.mjs",
     "test:database": "node --conditions=react-server --test tests/database.integration.mjs",
     "typecheck:design-system": "tsc --project jsconfig.design-system.json",
-    "migrate:holidays": "node --conditions=react-server scripts/migrate-holidays.mjs"
+    "migrate:holidays": "node --conditions=react-server scripts/migrate-holidays.mjs",
+    "test:intelligence:database": "node --conditions=react-server --test tests/intelligence.database.mjs",
+    "test:intelligence:live": "node --conditions=react-server scripts/intelligence-smoke.mjs",
+    "test:intelligence:integration": "node scripts/run-intelligence-integration.mjs"
   },
   "dependencies": {
+    "@google/genai": "^3.9.0",
     "@next/env": "^16.1.6",
     "@radix-ui/react-alert-dialog": "^1.1.15",
     "@radix-ui/react-avatar": "^1.1.11",
