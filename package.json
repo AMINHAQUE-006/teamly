@@ -7,15 +7,18 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --test tests/domain.test.mjs tests/validation.test.mjs tests/storage.test.mjs",
-    "setup:admin": "node scripts/setup-admin.mjs",
-    "seed:demo": "node scripts/seed-demo.mjs",
-    "emulators": "npx --yes firebase-tools@14.27.0 emulators:start --project demo-teamly --only auth,firestore",
-    "security:scan": "node scripts/security-scan.mjs",
+    "test": "node --conditions=react-server --test tests/*.test.mjs",
+    "setup:admin": "node --conditions=react-server scripts/setup-admin.mjs",
+    "seed:demo": "node --conditions=react-server scripts/seed-demo.mjs",
+    "emulators": "npx --yes firebase-tools@14.27.0 emulators:start --project demo-teamly --only auth",
+    "security:scan": "node --conditions=react-server scripts/security-scan.mjs",
     "test:integration": "npm run build && node scripts/run-integration.mjs",
-    "storage:check": "node scripts/storage-check.mjs",
-    "storage:cleanup": "node scripts/storage-cleanup.mjs",
-    "typecheck": "tsc --project jsconfig.storage.json"
+    "storage:check": "node --conditions=react-server scripts/storage-check.mjs",
+    "storage:cleanup": "node --conditions=react-server scripts/storage-cleanup.mjs",
+    "typecheck": "tsc --project jsconfig.storage.json",
+    "db:indexes": "node --conditions=react-server scripts/db-indexes.mjs",
+    "migrate:firestore": "node --conditions=react-server scripts/migrate-firestore.mjs",
+    "test:database": "node --conditions=react-server --test tests/database.integration.mjs"
   },
   "dependencies": {
     "@next/env": "^16.1.6",
@@ -47,6 +50,7 @@
     "firebase-admin": "^14.6.0",
     "lucide-react": "^0.474.0",
     "mongodb": "^7.10.0",
+    "mongoose": "^9.13.4",
     "next": "^16.1.6",
     "next-themes": "^0.4.6",
     "postcss": "^8.5.8",
@@ -66,6 +70,7 @@
     "@tanstack/react-query-devtools": "^5.84.1",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
+    "mongodb-memory-server": "^12.0.0",
     "typescript": "5.9.3"
   },
   "overrides": {

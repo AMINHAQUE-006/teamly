@@ -4,8 +4,8 @@ import {
   availabilityForDate,
   datesBetween,
   todayIn,
-} from "@/lib/domain.mjs";
-import { get, list, requireAdmin } from "@/lib/api/server";
+} from "../lib/domain.mjs";
+import { get, list, requireAdmin } from "../lib/api/server.js";
 
 export async function getAvailability(actor, params) {
   const settings = (await actor.org.get()).data();

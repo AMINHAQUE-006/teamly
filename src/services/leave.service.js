@@ -6,8 +6,8 @@ import {
   reserveBalance,
   todayIn,
   transition,
-} from "@/lib/domain.mjs";
-import { get, id, now, requireAdmin } from "@/lib/api/server";
+} from "../lib/domain.mjs";
+import { get, id, now, requireAdmin } from "../lib/api/server.js";
 
 const balanceRef = (actor, uid, year) =>
   actor.org.collection("leaveBalances").doc(`${uid}_${year}`);

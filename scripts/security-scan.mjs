@@ -31,9 +31,13 @@ for (const file of files) {
       console.error(file + ": detected " + name + " (value redacted)");
       failures++;
     }
+  if (file.startsWith("src/") && /(?:firebase-admin|firebase)\/firestore/.test(text)) {
+    console.error(file + ": Firestore SDK access is restricted to the migration script");
+    failures++;
+  }
   if (
     (text.includes('"use client"') || text.includes("'use client'")) &&
-    /from ["'](?:mongodb|firebase-admin|@\/lib\/storage|@\/services\/storage|@\/firebase\/(?:server|admin-config))/.test(
+    /from ["'](?:mongodb|mongoose|firebase-admin|@\/lib\/(?:storage|db)|@\/(?:services\/storage|repositories|models)|@\/firebase\/(?:server|admin-config))/.test(
       text,
     )
   ) {
@@ -43,14 +47,14 @@ for (const file of files) {
 }
 const pkg = JSON.parse(await readFile("package.json", "utf8"));
 for (const name of Object.keys(pkg.dependencies || {}))
-  if (/graphql|apollo|aws-sdk|mongoose/.test(name)) {
+  if (/graphql|apollo|aws-sdk/.test(name)) {
     console.error("Obsolete runtime dependency: " + name);
     failures++;
   }
 const lock = JSON.parse(await readFile("package-lock.json", "utf8"));
 for (const name of Object.keys(lock.packages || {}))
   if (
-    /node_modules\/(?:@aws-sdk\/|@apollo\/|graphql(?:\/|$)|aws-sdk(?:\/|$)|mongoose(?:\/|$))/.test(
+    /node_modules\/(?:@aws-sdk\/|@apollo\/|graphql(?:\/|$)|aws-sdk(?:\/|$))/.test(
       name,
     )
   ) {

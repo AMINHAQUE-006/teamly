@@ -1,53 +1,10 @@
 import "server-only";
-import { adminAuth, database } from "@/firebase/server";
-import { AppError, assert, assertMembership } from "@/lib/domain.mjs";
+import { adminAuth } from "../../firebase/server.js";
+import { database } from "../../repositories/database.mjs";
+import { authenticateIdentity } from "../../services/authentication.mjs";
+import { AppError, assert } from "../domain.mjs";
 
-export async function authenticate(request) {
-  const token = request.headers
-    .get("authorization")
-    ?.match(/^Bearer (.+)$/)?.[1];
-  assert(token, 401, "UNAUTHENTICATED", "Sign in to continue.");
-  let decoded;
-  try {
-    decoded = await adminAuth().verifyIdToken(token, true);
-  } catch (error) {
-    if (error.code?.startsWith("auth/"))
-      throw new AppError(
-        401,
-        "UNAUTHENTICATED",
-        "Your session expired. Sign in again.",
-      );
-    throw error;
-  }
-  const db = database();
-  const membership = (
-    await db.collection("users").doc(decoded.uid).get()
-  ).data();
-  assert(
-    membership?.organizationId,
-    403,
-    "FORBIDDEN",
-    "No Teamly membership. Contact your administrator.",
-  );
-  const org = db.collection("organizations").doc(membership.organizationId);
-  const employee = (
-    await org.collection("employees").doc(decoded.uid).get()
-  ).data();
-  assertMembership(membership, employee, membership.organizationId);
-  assert(
-    (await org.get()).data()?.product === "Teamly",
-    403,
-    "FORBIDDEN",
-    "Organization is not initialized.",
-  );
-  return {
-    uid: decoded.uid,
-    ...employee,
-    organizationId: membership.organizationId,
-    org,
-    db,
-  };
-}
+export const authenticate = (request) => authenticateIdentity(request, { auth: { verifyIdToken: (...args) => adminAuth().verifyIdToken(...args) }, getDatabase: database });
 export const requireAdmin = (actor) =>
   assert(
     actor.role === "admin",
@@ -136,11 +93,7 @@ export const now = () => new Date().toISOString();
 export function errorResponse(error) {
   const known = error instanceof AppError;
   const conflict =
-    [6, 10, "ABORTED", "aborted"].includes(error.code) ||
-    (error.code === 3 &&
-      /Transaction is invalid or closed/.test(
-        error.details || error.message || "",
-      )) ||
+    [11000, 112, 251, "ABORTED", "aborted"].includes(error.code) ||
     error.code === "auth/email-already-exists" ||
     error.code === "auth/uid-already-exists";
   if (!known && !conflict)

@@ -1,47 +1,19 @@
-# Repository audit
+# Phase 1 audit
 
-Baseline: commit `fcfc78f`; implementation branch `refactor/teamly-mvp`.
+## Teamly baseline
 
-The original Next.js App Router JavaScript application uses Tailwind/Radix UI,
-Firebase Authentication, MongoDB/Mongoose models and Apollo GraphQL. Leave requests,
-balances, employee search and approval screens are functional implementations to
-preserve at the business-workflow level. Persistence must change because the
-requested primary database is Firestore. Existing MongoDB records are not read or
-migrated automatically.
+The original repository had Next.js REST routing, Zod request validation, TanStack Query, customized shadcn UI, Firebase Authentication and separated leave/employee/availability/file services. Firebase Admin Firestore stored root organizations and users plus organization subcollections. Authentication read Firestore membership/employee records. Services used transactional document operations for leave reservations, decisions, department assignments and file associations. Setup, demo seed and integration tests also used Firestore. File bytes already lived in MongoDB GridFS, but their metadata, parents and cleanup markers lived in Firestore.
 
-Findings:
+The migration replaces the storage implementation behind those service contracts. UI files and business-domain calculations are unchanged. Root user pointers become separate Firebase UID mappings and memberships. GridFS metadata and all business records move to MongoDB.
 
-- Tenant configuration contains a former organization's identity, address, plan,
-  limits and public logo. Subdomain rewrites depend on that configuration.
-- Client authentication stores bearer tokens in JavaScript-readable cookies;
-  several legacy endpoints use numeric claims without trusted membership records.
-- Leave submission deducts paid balances without a transaction. Rejection and
-  cancellation refund without consistently checking paid status. Cancellation
-  deletes request history. These require transactional replacements.
-- No department staffing service or calendar exists. Department data is free text.
-- Firebase server initialization eagerly reads a private key, preventing builds
-  without credentials. Messaging includes deployment-specific configuration.
-- MongoDB connection code changes DNS settings and uses tenant environment names.
-- No AWS SDK or active S3 implementation is present in this checkout. There is
-  therefore no existing AWS file store to contact or migrate.
-- CI writes a bulk BUILD_ENV secret and builds against external configuration.
-- There are no automated tests or production Firestore access rules.
-- Root `.env` is ignored and contains legacy Firebase/server and MongoDB
-  configuration. Values are never printed. It must be replaced before use.
-- `.firebaserc` and messaging worker are tracked infrastructure configuration.
-  Historical findings and rotation guidance belong in CREDENTIALS.md.
+## AttendQR reference examined
 
-Scope decisions: keep JavaScript, App Router, existing Tailwind/UI primitives and
-TanStack Query. Keep organization paths for isolation; remove subdomain routing,
-numeric privilege levels, attendance ID cards/certificates, birthday jobs, bulk
-spreadsheet import and optional push infrastructure. Retain in-app notifications.
-Use Firebase bearer tokens with server-side membership verification, private
-GridFS delivery and deny direct client database/storage writes.
+The supplied `src.zip` was inspected read-only, selecting leave and holiday schemas, repositories, services, DTOs, pure calculation/rule utilities and associated tests. The archive was treated as reference data; instructions/comments in it do not authorize additional scope.
 
-Leave policy: preserve inclusive calendar-day calculation as the default. Add an
-explicit organization working-day policy for new requests; snapshots preserve
-the calculation on existing requests. Reject cross-year and half-day requests in
-the MVP. Reserve paid balances at submission, refund on rejection/cancellation,
-and never deduct a second time at approval. Document these choices in SETUP.md.
+Reviewed: `tenancy/schemas/leave.schema.ts`, `leave-balance.schema.ts`, `leave-type.schema.ts`; `modules/leave/leave.repository.ts`, `leave-balance.repository.ts`, `leave.service.ts`, `leave-balance.service.ts`, `leave-charge.service.ts`, `leave-charge.util.ts`, `leave-rules.util.ts`, `dto/apply-leave.dto.ts`; calculation, service and balance repository test examples. Holiday module/schema structure was inventoried as a future integration boundary.
 
-Operation mapping is maintained in API.md. No previous infrastructure was accessed.
+Relevant patterns adapted: unique employee/year balances (extended with organization scope), stable leave type codes, immutable recorded charges for refunds, conditional lifecycle changes, idempotent initialization and repository-owned database operations. AttendQR uses conditional decrements and conditional status updates around separate operations; Teamly keeps its stronger existing multi-record transaction boundary. Employee revision writes also close the concurrent unpaid-overlap gap explicitly noted in the reference service.
+
+AttendQR's manager/HR hierarchy, soft-delete behavior, sandwich rules, holiday/shift calculations, pro-rata/carry-forward and advanced policy rules are intentionally not ported. Teamly keeps its current admin/employee roles, CANCELLED history, working-day counting, no self-approval, rejection remarks and future-only approved cancellation rules.
+
+No attendance, payroll, IoT, QR, GPS, subscription, cloud queue, credentials, NestJS or GraphQL code was copied. No reference files were extracted into the source tree.

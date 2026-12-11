@@ -48,7 +48,7 @@ function fixture() {
         );
         if (publishing && db.failPublish) {
           db.failPublish = false;
-          throw new Error("simulated Firestore outage");
+          throw new Error("simulated database outage");
         }
         for (const [kind, ref, data] of writes) {
           if (kind === "delete") records.delete(ref.path);
@@ -271,7 +271,7 @@ test("read and write permissions isolate organizations, owners and logos", () =>
     { status: 403 },
   );
 });
-test("upload, stream, replace and delete keep stable URLs and Firestore references", async () => {
+test("upload, stream, replace and delete keep stable URLs and database references", async () => {
   const { service, actor, blobs, records } = fixture();
   const first = await service.uploadFile(actor, form(pdf("first")));
   assert.equal(blobs.size, 1);
@@ -370,7 +370,7 @@ test("failed replacement preserves the old file and associated reference", async
     first.gridfsId,
   );
 });
-test("lost Firestore commit acknowledgements never delete committed GridFS bytes", async () => {
+test("lost database commit acknowledgements never delete committed GridFS bytes", async () => {
   const { service, actor, blobs } = fixture();
   actor.db.ambiguousPublish = true;
   const file = await service.uploadFile(actor, form(pdf("committed")));

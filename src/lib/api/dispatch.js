@@ -1,7 +1,6 @@
 import { multipart } from "./multipart";
 import "server-only";
 import { z } from "zod";
-import { FieldValue } from "firebase-admin/firestore";
 import { assert } from "@/lib/domain.mjs";
 import { body, get, id, list, now, paginate, requireAdmin } from "./server";
 import * as schema from "@/lib/validation/schemas";
@@ -266,10 +265,12 @@ export async function dispatch(request, actor, path) {
       "FORBIDDEN",
       "Notification belongs to another user.",
     );
-    await actor.org
-      .collection("notifications")
-      .doc(path[1])
-      .update({ readBy: FieldValue.arrayUnion(actor.uid) });
+    await actor.db.runTransaction(async (tx) => {
+      const ref = actor.org.collection("notifications").doc(id(path[1]));
+      const current = await tx.get(ref);
+      assert(current.exists, 404, "NOT_FOUND", "Notification not found.");
+      tx.update(ref, { readBy: [...new Set([...current.data().readBy, actor.uid])] });
+    });
     return { id: path[1], isRead: true };
   }
   if (is("GET", "files")) {

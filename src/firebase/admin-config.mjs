@@ -36,12 +36,10 @@ export function validateProject(env = process.env) {
   );
   if (
     emulator &&
-    (!projectId.startsWith("demo-") ||
-      !env.FIREBASE_AUTH_EMULATOR_HOST ||
-      !env.FIRESTORE_EMULATOR_HOST)
+    (!projectId.startsWith("demo-") || !env.FIREBASE_AUTH_EMULATOR_HOST)
   ) {
     throw new Error(
-      "Use a demo-* project and both Auth and Firestore emulators together to avoid live service access.",
+      "Use a demo-* project and the local Auth emulator to avoid live identity access.",
     );
   }
   if (emulator) {
@@ -50,7 +48,7 @@ export function validateProject(env = process.env) {
       ["FIRESTORE_EMULATOR_HOST", 8080],
     ]) {
       if (
-        !["127.0.0.1", "localhost"].some(
+        env[field] && !["127.0.0.1", "localhost"].some(
           (host) => env[field] === `${host}:${port}`,
         )
       )

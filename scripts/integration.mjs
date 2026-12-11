@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
+import { database } from "../src/repositories/database.mjs";
 import { getAdminApp, validateProject } from "../src/firebase/admin-config.mjs";
 
 const runId = randomBytes(5).toString("hex");
@@ -20,10 +20,10 @@ Object.assign(process.env, {
   TEAMLY_ALLOWED_FIREBASE_PROJECT_ID: "demo-teamly",
   NEXT_PUBLIC_FIREBASE_PROJECT_ID: "demo-teamly",
   FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9099",
-  FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080",
   TEAMLY_ORGANIZATION_ID: `integration-${runId}`,
   TEAMLY_ADMIN_NAME: "Amin",
   TEAMLY_ADMIN_EMAIL: primaryEmail,
+  TEAMLY_ADMIN_PASSWORD: "isolated-test-password-123",
   FIREBASE_CLIENT_EMAIL: "",
   FIREBASE_PRIVATE_KEY: "",
   GOOGLE_APPLICATION_CREDENTIALS: "",
@@ -31,15 +31,15 @@ Object.assign(process.env, {
 assert.equal(validateProject().emulator, true);
 const app = getAdminApp(),
   auth = getAuth(app),
-  db = getFirestore(app);
+  db = await database();
 let count = 0;
 const testGridfsIds = new Set();
 function check(label) {
   console.log(`PASS ${++count}: ${label}`);
 }
 async function script(file) {
-  const child = spawn(process.execPath, [file], {
-    env: { ...process.env, MONGODB_URI: "unavailable-for-initialization-test" },
+  const child = spawn(process.execPath, ["--conditions=react-server", file], {
+    env: process.env,
     stdio: ["ignore", "pipe", "pipe"],
   });
   let output = "";
@@ -265,7 +265,7 @@ try {
   await db
     .collection("organizations")
     .doc(`outside-${runId}`)
-    .set({ product: "Teamly" });
+    .set({ product: "Teamly", name: "Outside", primaryAdminUid: outsider.uid, timeZone: "UTC", workingDays: [1, 2, 3, 4, 5] });
   await db
     .collection("users")
     .doc(outsider.uid)
@@ -275,7 +275,7 @@ try {
     .doc(`outside-${runId}`)
     .collection("employees")
     .doc(outsider.uid)
-    .set({ active: true, role: "admin", name: "Outside" });
+    .set({ uid: outsider.uid, email: outsider.email, active: true, role: "admin", name: "Outside" });
   const outsideToken = await tokenFor(outsider);
   assert.equal(
     (await call(`leave/requests/${leave.id}`, outsideToken)).status,
@@ -408,29 +408,8 @@ try {
   check(
     "department archival and primary admin are protected; inactive employee sessions are denied",
   );
-  const { initializeApp } = await import("firebase/app");
-  const { getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc } =
-    await import("firebase/firestore");
-  const client = initializeApp(
-    {
-      projectId: "demo-teamly",
-      apiKey: "demo-key",
-    },
-    "rules-test",
-  );
-  const firestore = getFirestore(client);
-  connectFirestoreEmulator(firestore, "127.0.0.1", 8080);
-  await assert.rejects(getDoc(doc(firestore, "users", primary.uid)));
-  await assert.rejects(
-    setDoc(doc(firestore, "users", "forged"), {
-      organizationId: "integration",
-    }),
-  );
-  check("deployed emulator Firestore rules deny direct client access");
-  await (await import("firebase/firestore")).terminate(firestore);
-  await (await import("firebase/app")).deleteApp(client);
   console.log(
-    `Integration verification completed: ${count} checks passed; Firebase used local emulators, file tests used configured MongoDB.`,
+    `Integration verification completed: ${count} checks passed; Firebase Auth used its local emulator; application and file data used an isolated MongoDB replica set.`,
   );
 } finally {
   server.kill();
@@ -453,6 +432,5 @@ try {
     }
     await closeMongoStorage();
   }
-  await db.terminate();
   await (await import("firebase-admin/app")).deleteApp(app);
 }

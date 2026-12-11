@@ -1,154 +1,48 @@
-# Teamly setup and deployment
+# Teamly setup
 
-Use Amin's own Firebase project and the MongoDB connection already configured for
-Teamly. Files do not require a Firebase billing-enabled storage service.
+## Requirements
 
-## 1. Install
+Node.js 22 or newer, an independently owned Firebase project for Authentication, and MongoDB Atlas or a MongoDB replica set. All server code runs in the existing Next.js Node runtime. A standalone MongoDB server does not provide the required transaction guarantees.
 
-Install Git, Node.js 22 LTS or newer and npm. Java 21 is recommended for Firebase
-emulator tests. Clone the repository and use the implementation branch:
+1. Run `npm ci`.
+2. Copy `.env.example` to `.env.local` and fill in public Firebase Web configuration.
+3. Set matching `FIREBASE_PROJECT_ID`, `TEAMLY_ALLOWED_FIREBASE_PROJECT_ID` and `NEXT_PUBLIC_FIREBASE_PROJECT_ID`. Supply server Firebase credentials using ADC or both server credential fields. Keep key files outside the repository.
+4. Set server-only `MONGODB_URI`, `MONGODB_DB_NAME` and optionally `MONGODB_BUCKET_NAME`. The same database stores application collections and GridFS.
+5. Set `TEAMLY_ORGANIZATION_ID`, `TEAMLY_ORGANIZATION_NAME`, `TEAMLY_ADMIN_EMAIL` and optionally `TEAMLY_ADMIN_NAME`.
+6. Optionally supply `TEAMLY_ADMIN_PASSWORD` (at least 12 characters) for a newly created identity. Otherwise use Firebase Forgot Password. The password is never logged and reruns never reset an existing account's password.
+7. For a new installation, run `npm run setup:admin`. It creates missing indexes, the organization, UID mapping, membership, employee and default PL/SL/LWP types. Existing administrator ownership is protected; another email cannot take over an organization. Reruns preserve business records.
+8. Optionally run `npm run seed:demo`. Fixtures are fictional and create no Firebase accounts. Reruns insert only missing fixture records and reject collisions with non-demo IDs. Do not seed into an organization being reconciled against Firestore until cutover is verified.
+9. Run `npm run dev`, or `npm run build` followed by `npm start`.
 
-```sh
-git clone https://github.com/AMINHAQUE-006/temp.git
-cd temp
-git switch refactor/teamly-mvp
-npm ci
-cp .env.example .env.local
-```
+For an existing Firestore installation, follow [MIGRATION.md](MIGRATION.md) before running initialization/seeding. Do not initialize a competing organization before importing its ownership records.
 
-PowerShell can use Copy-Item .env.example .env.local. An existing ignored .env
-also works. Avoid duplicate settings: .env.local takes precedence.
+## Verification
 
-## 2. Firebase Authentication and Firestore
-
-1. In Firebase Console create/use Amin's independently owned project.
-2. Register a Web App in Project settings > Your apps.
-3. Enable Authentication > Email/Password. Configure Teamly password-reset email
-   branding, password policy and authorized localhost/production domains.
-4. Create the default Cloud Firestore database in production mode in your chosen region.
-5. Copy the public Web App API key, auth domain, project ID, sender ID and app ID
-   into the matching NEXT_PUBLIC_FIREBASE_* placeholders.
-6. Set FIREBASE_PROJECT_ID and intentionally repeat it as TEAMLY_ALLOWED_FIREBASE_PROJECT_ID.
-   These must match the public project ID; the retired project's fingerprint is blocked.
-7. Use managed Application Default Credentials where supported, or configure a
-   new server-only FIREBASE_CLIENT_EMAIL and FIREBASE_PRIVATE_KEY from that
-   project's Admin service account. Keep JSON key files outside the repository.
-   Escaped newlines or actual multiline keys are supported.
-8. Set NEXT_PUBLIC_APP_URL to your origin and TEAMLY_ADMIN_EMAIL to Amin's real
-   email. No administrator password or UID is hardcoded.
-
-## 3. MongoDB file storage
-
-Use the MongoDB database user and connection URI you obtained. Grant that user
-read/write permissions on the intended file database and permit the application
-host's network access. Use TLS for remote connections. Configure server-side only:
-
-```ini
-MONGODB_URI=
-MONGODB_DB_NAME=teamly
-MONGODB_BUCKET_NAME=teamly_files
-```
-
-Set the actual URI privately; never paste credentials into source, public
-environment variables or deployment logs. Use your actual database name if it
-differs from teamly. GridFS creates its files/chunks collections and indexes when
-needed. No manual file collection creation, AWS provider or separate backend is needed.
+`npm run storage:check` checks MongoDB connectivity without changing records. `npm run db:indexes` creates missing application indexes without removing existing indexes.
 
 ```sh
-npm run storage:check
-```
-
-This command only pings MongoDB. File size overrides and cleanup procedures are
-documented in [STORAGE.md](STORAGE.md).
-
-## 4. Initialize the administrator and optional fixtures
-
-```sh
-npm run setup:admin
-# Optional fictional records:
-npm run seed:demo
-```
-
-These scripts require Firebase configuration only. They do not connect to or
-require MongoDB. Bootstrap is idempotent and refuses primary-owner changes.
-Use Forgot your password on the sign-in page to set Amin's password. No password
-or reset URL is logged by bootstrap. Create employees in the UI and initialize
-their annual leave balances explicitly. Demo employees cannot sign in.
-
-## 5. Deploy Firestore rules and indexes
-
-```sh
-npx --yes firebase-tools login
-npx --yes firebase-tools deploy --only firestore:rules,firestore:indexes --project YOUR_NEW_PROJECT_ID
-```
-
-Always supply the correct explicit project ID. Direct browser Firestore access is
-denied; REST enforces membership and ownership independently of Admin SDK rules.
-
-## 6. Run and check
-
-```sh
-npm run dev
 npm test
-npm run typecheck
+npm run test:database
 npm run lint
+npm run typecheck
 npm run security:scan
 npm run build
-npm start
+npm run test:integration
 ```
 
-Builds do not need MongoDB or Firebase credentials. Runtime file operations connect
-lazily to MongoDB. Missing file storage does not disable login, leave management,
-administrator creation or seeding.
+`test:database` always starts a disposable local MongoDB replica set; it does not read `.env` or use Atlas. `test:integration` builds the app and starts a disposable replica set and Firebase Auth emulator on localhost:9099. Its HTTP server uses localhost:3018. Initial runs need network access for public testing binaries. The integration runner overrides all identity and database targets before spawning initialization scripts or the app.
 
-## 7. Emulator tests
+The development Auth emulator needs matching `demo-*` project IDs and `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099`. Set the public Auth emulator URL for browser testing. Firestore emulator configuration is only used for migration rehearsal.
 
-Configure both Firebase emulators with matching demo-teamly project IDs:
+## Operations
 
-```ini
-FIREBASE_PROJECT_ID=demo-teamly
-TEAMLY_ALLOWED_FIREBASE_PROJECT_ID=demo-teamly
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-teamly
-NEXT_PUBLIC_FIREBASE_API_KEY=demo-key
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=localhost
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=000000000000
-NEXT_PUBLIC_FIREBASE_APP_ID=demo-app
-FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
-FIRESTORE_EMULATOR_HOST=127.0.0.1:8080
-NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL=http://127.0.0.1:9099
+Restart Next.js after changing the MongoDB target. Run setup/index creation before serving traffic. Give the server database-scoped permissions to the selected database, including its GridFS collections; the client never receives MongoDB credentials. MongoDB connection errors expose a safe service error, not the URI.
+
+Run file cleanup first as a dry run:
+
+```sh
+npm run storage:cleanup -- --organization teamly
+npm run storage:cleanup -- --organization teamly --apply
 ```
 
-Leave Admin key/ADC settings empty for emulators. Run npm run emulators, then
-bootstrap/seed/dev in another terminal. Local password reset URLs are visible in
-the emulator console; do not share them.
-
-npm run test:integration builds and starts Auth/Firestore emulators, uses fictional
-identities and creates only emulator application records. If MONGODB_URI is present,
-it performs file CRUD against that configured MongoDB and cleans up its generated
-test files. Use a test database if your operating policy requires it. No database
-or bucket is dropped. With no MongoDB URI, file checks are explicitly skipped.
-
-## 8. Deploy
-
-Use one Next.js-compatible Node host, such as the existing Vercel deployment path.
-Install with npm ci and build with npm run build. Configure the Firebase client
-variables at build time and Firebase Admin/MongoDB secrets server-side at runtime.
-Do not set emulator variables in production. Add the host to Firebase Auth's
-authorized domains, deploy Firestore rules/indexes to that environment, and run
-setup:admin from a trusted terminal.
-
-Confirm MongoDB network access and read/write permissions from the deployment,
-and verify its request size limits against your configured file limits. Test real
-password-reset email delivery and private uploads in staging. CI checks code but
-does not automatically deploy or initialize accounts.
-
-## Troubleshooting
-
-- File service 503: check URI, credentials, database permissions and network allowlist.
-  The service returns sanitized errors and never prints credentials.
-- File 400/413: check extension/MIME/content and the category's configured size limit.
-- File 409 during replacement: refresh; another operation changed the file.
-- Old file requires upload: replace/re-upload its content into GridFS.
-- cleanupPending: retry deletion or run the scoped cleanup command after the outage.
-- Firebase bootstrap fails: verify project consistency, Amin's email and Admin permissions.
-- No balances: initialize the employee/year in Leave balances.
+The cleanup command is an explicit deletion operation on orphaned file bytes and metadata. Schedule it only under the operator's normal retention process. The migration command never deletes Firestore data or file bytes.

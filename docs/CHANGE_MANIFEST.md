@@ -1,56 +1,69 @@
-# GridFS migration change manifest
+# Phase 1 change manifest
 
-Compared with pre-migration commit `389c4cf` on `refactor/teamly-mvp`.
-Ignored environment files and test logs are excluded. Their credential values are never reproduced.
+Branch: `refactor/teamly-mongodb-foundation`.
 
-## Created files
+The existing frontend pages, components, styling and TanStack Query hooks were preserved. Changes are concentrated in database access, services, scripts and documentation.
 
-- `docs/STORAGE.md`
-- `jsconfig.storage.json`
-- `scripts/run-integration.mjs`
-- `scripts/storage-check.mjs`
-- `scripts/storage-cleanup.mjs`
-- `src/lib/api/multipart.js`
-- `src/lib/storage/mongodb.mjs`
-- `src/lib/storage/server.js`
-- `src/lib/storage/validation.mjs`
-- `src/services/storage.core.mjs`
-- `tests/storage.test.mjs`
+## Database, models and repositories
 
-## Modified files
+- [src/lib/db/config.mjs](../src/lib/db/config.mjs)
+- [src/lib/db/connection.mjs](../src/lib/db/connection.mjs)
+- [src/migrations/firestore.mjs](../src/migrations/firestore.mjs)
+- [src/models/calendar.mjs](../src/models/calendar.mjs)
+- [src/models/common.mjs](../src/models/common.mjs)
+- [src/models/events.mjs](../src/models/events.mjs)
+- [src/models/identity.mjs](../src/models/identity.mjs)
+- [src/models/index.mjs](../src/models/index.mjs)
+- [src/models/leave.mjs](../src/models/leave.mjs)
+- [src/models/organization.mjs](../src/models/organization.mjs)
+- [src/models/storage.mjs](../src/models/storage.mjs)
+- [src/repositories/database.mjs](../src/repositories/database.mjs)
 
-- `.env.example`
-- `.github/workflows/pr-ci.yml`
-- `README.md`
-- `docs/API.md`
-- `docs/ARCHITECTURE.md`
-- `docs/AUDIT.md`
-- `docs/CHANGE_MANIFEST.md`
-- `docs/CREDENTIALS.md`
-- `docs/IMPLEMENTATION_REPORT.md`
-- `docs/SETUP.md`
-- `firebase.json`
-- `package-lock.json`
-- `package.json`
-- `scripts/integration.mjs`
-- `scripts/security-scan.mjs`
-- `src/components/teamly/Leave.js`
-- `src/components/teamly/Profile.js`
-- `src/components/teamly/Settings.js`
-- `src/firebase/admin-config.mjs`
-- `src/firebase/client.js`
-- `src/firebase/server.js`
-- `src/lib/api/dispatch.js`
-- `src/services/storage.service.js`
-- `tests/domain.test.mjs`
+## Runtime API and services
 
-## Deleted files
+- [src/firebase/admin-config.mjs](../src/firebase/admin-config.mjs)
+- [src/firebase/server.js](../src/firebase/server.js)
+- [src/lib/api/dispatch.js](../src/lib/api/dispatch.js)
+- [src/lib/api/server.js](../src/lib/api/server.js)
+- [src/lib/storage/mongodb.mjs](../src/lib/storage/mongodb.mjs)
+- [src/services/administrator.mjs](../src/services/administrator.mjs)
+- [src/services/authentication.mjs](../src/services/authentication.mjs)
+- [src/services/availability.service.js](../src/services/availability.service.js)
+- [src/services/employee.service.js](../src/services/employee.service.js)
+- [src/services/leave.service.js](../src/services/leave.service.js)
+- [src/services/storage.core.mjs](../src/services/storage.core.mjs)
 
-- `storage.rules`
+## Initialization, migration and verification scripts
 
-## Dependencies
+- [scripts/db-indexes.mjs](../scripts/db-indexes.mjs)
+- [scripts/environment.mjs](../scripts/environment.mjs)
+- [scripts/integration.mjs](../scripts/integration.mjs)
+- [scripts/migrate-firestore.mjs](../scripts/migrate-firestore.mjs)
+- [scripts/run-integration.mjs](../scripts/run-integration.mjs)
+- [scripts/security-scan.mjs](../scripts/security-scan.mjs)
+- [scripts/seed-demo.mjs](../scripts/seed-demo.mjs)
+- [scripts/setup-admin.mjs](../scripts/setup-admin.mjs)
+- [scripts/storage-cleanup.mjs](../scripts/storage-cleanup.mjs)
 
-- Official runtime driver: `mongodb` 7.10.0.
-- Explicit development checker for JavaScript storage modules: `typescript` 5.9.3.
+## Tests
 
-Firebase packages are retained for Authentication and Firestore. No new storage provider or runtime framework was added. No AWS or GraphQL runtime package was introduced.
+- [tests/database.integration.mjs](../tests/database.integration.mjs)
+- [tests/mongodb.test.mjs](../tests/mongodb.test.mjs)
+- [tests/storage.test.mjs](../tests/storage.test.mjs)
+
+## Configuration and documentation
+
+- [.env.example](../.env.example)
+- [README.md](../README.md)
+- [docs/API.md](../docs/API.md)
+- [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md)
+- [docs/AUDIT.md](../docs/AUDIT.md)
+- [docs/CHANGE_MANIFEST.md](../docs/CHANGE_MANIFEST.md)
+- [docs/CREDENTIALS.md](../docs/CREDENTIALS.md)
+- [docs/IMPLEMENTATION_REPORT.md](../docs/IMPLEMENTATION_REPORT.md)
+- [docs/MIGRATION.md](../docs/MIGRATION.md)
+- [docs/SETUP.md](../docs/SETUP.md)
+- [docs/STORAGE.md](../docs/STORAGE.md)
+- [package-lock.json](../package-lock.json)
+- [package.json](../package.json)
+- [seed-data/README.md](../seed-data/README.md)

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { context, run } from "./environment.mjs";
 import { todayIn } from "../src/lib/domain.mjs";
 await run(async () => {
-  const { db, org } = context(),
+  const { db, org } = await context(),
     organization = await org.get();
   if (
     organization.data()?.product !== "Teamly" ||

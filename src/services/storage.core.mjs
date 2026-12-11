@@ -251,7 +251,7 @@ export function createStorageService(getStorage) {
       if (committed) return true; // Commit succeeded despite an ambiguous network acknowledgement.
       await cleanupOne(actor, queue(meta, logicalId, "upload-failed"), true);
     } catch {
-      /* Durable marker survives; never delete bytes if Firestore cannot confirm their state. */
+      /* Durable marker survives; never delete bytes if MongoDB cannot confirm their state. */
     }
     return false;
   }

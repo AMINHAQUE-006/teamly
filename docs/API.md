@@ -123,3 +123,6 @@ TanStack Query handles loading/error/cache states, request cancellation, polling
 and mutation invalidation. New generic UI resources use the same REST client.
 All old schemas/resolvers/scalars/providers/fetch wrappers and runtime packages
 were removed; no compatibility endpoint executes GraphQL.
+
+
+Phase 1 preserves the REST routes and JSON envelopes. Authentication now reads MongoDB memberships/employees after Firebase token verification. IDs remain original logical strings, not internal organization-prefixed storage IDs. MongoDB conflicts return HTTP 409; database unavailability returns a safe service error.

@@ -1,8 +1,8 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { adminAuth } from "@/firebase/server";
-import { assert } from "@/lib/domain.mjs";
-import { get, id, list, now, requireAdmin } from "@/lib/api/server";
+import { adminAuth } from "../firebase/server.js";
+import { assert } from "../lib/domain.mjs";
+import { get, id, list, now, requireAdmin } from "../lib/api/server.js";
 
 export async function validateDepartment(actor, departmentId) {
   if (departmentId)
