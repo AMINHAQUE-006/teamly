@@ -6,6 +6,8 @@ import { Menu, PanelLeft } from "lucide-react";
 
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
+import { isKeyboardShortcut } from "@/lib/keyboard";
+import { SIDEBAR_COOKIE_NAME } from "@/lib/sidebar-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -18,7 +20,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-const SIDEBAR_COOKIE_NAME = "sidebar:state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 const SIDEBAR_WIDTH = "16rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
@@ -66,7 +67,7 @@ const SidebarProvider = React.forwardRef(
         }
 
         // This sets the cookie to keep the sidebar state.
-        document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
+        document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}; SameSite=Lax`;
       },
       [setOpenProp, open]
     );
@@ -81,10 +82,7 @@ const SidebarProvider = React.forwardRef(
     // Adds a keyboard shortcut to toggle the sidebar.
     React.useEffect(() => {
       const handleKeyDown = (event) => {
-        if (
-          event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
-          (event.metaKey || event.ctrlKey)
-        ) {
+        if (isKeyboardShortcut(event, SIDEBAR_KEYBOARD_SHORTCUT)) {
           event.preventDefault();
           toggleSidebar();
         }
@@ -142,6 +140,7 @@ const Sidebar = React.forwardRef(
       side = "left",
       variant = "floating",
       collapsible = "offcanvas",
+      mobileTriggerRef,
       className,
       children,
       ...props
@@ -171,7 +170,21 @@ const Sidebar = React.forwardRef(
           <SheetContent
             data-sidebar="sidebar"
             data-mobile="true"
-            className="w-(--sidebar-width) bg-sidebar p-0 pt-12 text-sidebar-foreground"
+            className={cn(
+              "w-[var(--sidebar-width)] bg-sidebar p-0 pt-12 text-sidebar-foreground",
+              variant === "sidebar" && [
+                "max-w-full rounded-none border-sidebar-border pt-11 shadow-none data-[state=open]:duration-200 data-[state=closed]:duration-200",
+                "[&>button:last-child]:top-0 [&>button:last-child]:right-1 [&>button:last-child]:grid [&>button:last-child]:size-11 [&>button:last-child]:place-items-center [&>button:last-child]:focus:ring-sidebar-ring",
+                className,
+              ],
+            )}
+            onCloseAutoFocus={mobileTriggerRef && ((event) => {
+              const trigger = mobileTriggerRef.current;
+              if (trigger?.getClientRects().length) {
+                event.preventDefault();
+                trigger.focus();
+              }
+            })}
             style={{
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
             }}
@@ -234,7 +247,12 @@ Sidebar.displayName = "Sidebar";
 
 const SidebarTrigger = React.forwardRef(
   ({ className, onClick, ...props }, ref) => {
-    const { toggleSidebar } = useSidebar();
+    const { isMobile, open, openMobile, toggleSidebar } = useSidebar();
+    const expanded = isMobile ? openMobile : open;
+    const Icon = isMobile ? Menu : PanelLeft;
+    const label = isMobile
+      ? "Open workspace navigation"
+      : expanded ? "Collapse sidebar" : "Expand sidebar";
 
     return (
       <Button
@@ -242,15 +260,19 @@ const SidebarTrigger = React.forwardRef(
         data-sidebar="trigger"
         variant="outline"
         size="icon"
-        className={cn("h-7 w-7", className)}
+        type="button"
+        className={cn("size-8", className)}
+        aria-expanded={expanded}
+        aria-haspopup={isMobile ? "dialog" : undefined}
+        aria-label={label}
+        aria-keyshortcuts="Control+B Meta+B"
         onClick={(event) => {
           onClick?.(event);
-          toggleSidebar();
+          if (!event.defaultPrevented) toggleSidebar();
         }}
         {...props}
       >
-        <Menu className="size-20" />
-        <span className="sr-only">Toggle Sidebar</span>
+        <Icon className="size-4" aria-hidden="true" />
       </Button>
     );
   }
@@ -449,7 +471,7 @@ const SidebarMenuItem = React.forwardRef(({ className, ...props }, ref) => (
 SidebarMenuItem.displayName = "SidebarMenuItem";
 
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-hidden ring-sidebar-ring transition-[width,height,padding] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 group-has-data-[sidebar=menu-action]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[state=open]:hover:bg-sidebar-accent data-[state=open]:hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
+  "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-hidden ring-sidebar-ring transition-[width,height,padding] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 group-has-data-[sidebar=menu-action]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[state=open]:hover:bg-sidebar-accent data-[state=open]:hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:size-[var(--sidebar-menu-icon-button-size,2rem)]! group-data-[collapsible=icon]:p-2! [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
   {
     variants: {
       variant: {

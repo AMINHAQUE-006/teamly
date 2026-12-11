@@ -1,101 +1,78 @@
 "use client";
-import {
-  navigationFor,
-  NAVIGATION,
-  hasPermission,
-  ROLES,
-} from "@/lib/rbac.mjs";
-import { useEffect } from "react";
+
+import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api/client";
-import { PrivateImage } from "./shared";
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useAuth } from "@/contexts/authContext";
-import { Button } from "@/components/ui/button";
-export default function Shell({ children }) {
-  const { currentUser, loading, error, logout } = useAuth();
+import { api } from "@/lib/api/client";
+import { hasPermission, NAVIGATION } from "@/lib/rbac.mjs";
+import AppSidebar from "./navigation/AppSidebar";
+import SidebarSearch from "./navigation/SidebarSearch";
+import WorkspaceHeader from "./navigation/WorkspaceHeader";
+import { isActiveRoute, workspaceNavigation } from "./navigation/navigation-config";
+
+export default function Shell({ children, defaultOpen }) {
+  const { currentUser, loading, error } = useAuth();
   const settings = useQuery({
     queryKey: ["settings", {}],
     queryFn: ({ signal }) => api("settings", { signal }),
     enabled: Boolean(currentUser),
   });
-  const router = useRouter(),
-    pathname = usePathname();
+  const router = useRouter();
+  const pathname = usePathname();
+  const mobileTrigger = useRef(null);
+
   useEffect(() => {
     if (!loading && !currentUser) router.replace("/auth/login");
   }, [loading, currentUser, router]);
-  if (loading || !currentUser)
+
+  if (loading || !currentUser) {
     return (
       <main className="p-8" role="status">
         {error || "Loading your workspace..."}
       </main>
     );
-  const links = navigationFor(currentUser);
-  const routePermission = NAVIGATION.find(
-    ([route]) => pathname === `/${route}`,
+  }
+
+  const { groups, profile, items } = workspaceNavigation(currentUser);
+  const routePermission = NAVIGATION.find(([route]) =>
+    isActiveRoute(pathname, `/${route}`),
   )?.[2];
   const allowed =
     !routePermission || hasPermission(currentUser, routePermission);
+  const title = items.find(({ href }) => isActiveRoute(pathname, href))?.label;
+
   return (
-    <div className="min-h-screen bg-muted/30">
-      <header className="border-b bg-background px-4 py-4 md:px-8">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
-          <Link
-            href="/dashboard"
-            className="flex items-center gap-2 text-xl font-bold tracking-tight text-teal-800"
-          >
-            <PrivateImage
-              key={settings.data?.logoFileId}
-              fileId={settings.data?.logoFileId}
-              alt="Organization logo"
-            />
-            Teamly
-            <span className="hidden text-sm font-normal text-muted-foreground sm:inline">
-              Plan together. Work better.
-            </span>
-          </Link>
-          <div className="flex items-center gap-3 text-sm">
-            <span>
-              {currentUser.name} | {ROLES[currentUser.role]?.label}
-            </span>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={async () => {
-                await logout();
-                router.replace("/auth/login");
-              }}
-            >
-              Sign out
-            </Button>
-          </div>
-        </div>
-      </header>
-      <div className="mx-auto grid max-w-7xl md:grid-cols-[210px_1fr]">
-        <nav
-          aria-label="Main navigation"
-          className="flex gap-1 overflow-x-auto border-b p-3 md:flex-col md:border-b-0 md:border-r md:p-5"
-        >
-          {links.map(([href, label]) => (
-            <Link
-              key={href}
-              href={`/${href}`}
-              aria-current={pathname === `/${href}` ? "page" : undefined}
-              className={`whitespace-nowrap rounded-md px-3 py-2 text-sm ${pathname === `/${href}` ? "bg-teal-800 font-medium text-white" : "hover:bg-muted"}`}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
-        <main className="min-w-0 p-4 md:p-8">
-          {allowed ? (
-            children
-          ) : (
+    <SidebarProvider
+      defaultOpen={defaultOpen}
+      style={{
+        "--sidebar-width": "15rem",
+        "--sidebar-width-icon": "4rem",
+      }}
+    >
+      <SidebarSearch items={items} mobileTrigger={mobileTrigger}>
+        {(searchTrigger) => (
+          <AppSidebar
+            currentUser={currentUser}
+            groups={groups}
+            profile={profile}
+            pathname={pathname}
+            logoFileId={settings.data?.logoFileId}
+            mobileTrigger={mobileTrigger}
+            searchTrigger={searchTrigger}
+          />
+        )}
+      </SidebarSearch>
+
+      <SidebarInset className="min-w-0">
+        <WorkspaceHeader title={title} mobileTrigger={mobileTrigger} />
+        <div className="min-w-0 flex-1 overflow-x-auto p-4 md:p-6">
+          {allowed ? children : (
             <p role="alert">You do not have access to this page.</p>
           )}
-        </main>
-      </div>
-    </div>
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }
