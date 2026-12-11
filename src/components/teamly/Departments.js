@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  AdminOnly,
+  PermissionOnly,
   Empty,
   Field,
   Heading,
@@ -34,7 +34,7 @@ export default function Departments() {
     } catch {}
   }
   return (
-    <AdminOnly>
+    <PermissionOnly permission="departments.manage">
       <Heading
         title="Departments"
         description="Set the minimum available workforce for each department."
@@ -114,6 +114,6 @@ export default function Departments() {
           {!query.data?.length && <Empty>No departments yet.</Empty>}
         </State>
       </div>
-    </AdminOnly>
+    </PermissionOnly>
   );
 }

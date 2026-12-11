@@ -1,4 +1,2 @@
-import Leave from "@/components/teamly/Leave";
-export default function Page() {
-  return <Leave />;
-}
+import MyLeavePage from "@/components/teamly/leave/MyLeavePage";
+export default function Page() { return <MyLeavePage />; }

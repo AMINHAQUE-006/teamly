@@ -1,6 +1,9 @@
 import "server-only";
+import { currentActor } from "./authorization.mjs";
 import { createHash } from "node:crypto";
 import { adminAuth } from "../firebase/server.js";
+import { employeeSchema, employeePatch } from "../lib/validation/schemas.js";
+import { requirePermission, hasPermission, canManageUser } from "../lib/rbac.mjs";
 import { assert } from "../lib/domain.mjs";
 import { get, id, list, now, requireAdmin } from "../lib/api/server.js";
 
@@ -13,21 +16,38 @@ export async function validateDepartment(actor, departmentId) {
       "Assign an active department.",
     );
 }
-export async function createEmployee(actor, values) {
-  requireAdmin(actor);
+async function validateWorkCalendar(actor, calendarId) {
+  if (calendarId)
+    assert(
+      (await get(actor.org.collection("workCalendars"), calendarId)).active,
+      400,
+      "VALIDATION_ERROR",
+      "Assign an active work calendar.",
+    );
+}
+export async function createEmployee(actor, values, dependencies = {}) {
+  requireAdmin(await currentActor(actor));
+  values = employeeSchema.parse(values);
+  const {
+    password,
+    confirmPassword: _confirmation,
+    ...employeeValues
+  } = values;
   await validateDepartment(actor, values.departmentId);
+  await validateWorkCalendar(actor, values.workCalendarId);
   // Stable ID and a disabled account make retries safe without adopting existing accounts.
   const email = values.email.toLowerCase();
   const uid = `t_${createHash("sha256")
     .update(actor.organizationId + ":" + email)
     .digest("hex")
     .slice(0, 48)}`;
-  const auth = adminAuth();
+  const auth = dependencies.auth || adminAuth();
   try {
     await auth.createUser({
       uid,
       email,
       displayName: values.name,
+      password,
       disabled: true,
     });
   } catch (error) {
@@ -43,7 +63,15 @@ export async function createEmployee(actor, values) {
     );
   }
   const ref = actor.org.collection("employees").doc(uid);
+  const previous = await ref.get();
+  assert(
+    !previous.exists || previous.data().provisioningPending,
+    409,
+    "CONFLICT",
+    "Employee account already exists.",
+  );
   await actor.db.runTransaction(async (tx) => {
+    requireAdmin(await currentActor(actor, tx));
     const [employee, membership, org, department] = await Promise.all([
       tx.get(ref),
       tx.get(actor.db.collection("users").doc(uid)),
@@ -67,12 +95,13 @@ export async function createEmployee(actor, values) {
     );
     if (!employee.exists) {
       tx.create(ref, {
-        ...values,
+        ...employeeValues,
         email,
         uid,
         createdAt: now(),
         updatedAt: now(),
         revision: 0,
+        provisioningPending: true,
       });
       tx.set(actor.db.collection("users").doc(uid), {
         organizationId: actor.organizationId,
@@ -93,14 +122,20 @@ export async function createEmployee(actor, values) {
     disabled: !saved.active,
     displayName: saved.name,
   });
-  return saved;
+  await ref.update({ provisioningPending: false });
+  return get(actor.org.collection("employees"), uid);
 }
 export async function updateEmployee(actor, uid, patch) {
   requireAdmin(actor);
+  patch = employeePatch.parse(patch);
   id(uid);
   await validateDepartment(actor, patch.departmentId);
+  await validateWorkCalendar(actor, patch.workCalendarId);
+  if (patch.role) requirePermission(actor, "roles.assign");
   const ref = actor.org.collection("employees").doc(uid);
   await actor.db.runTransaction(async (tx) => {
+    const trusted = await currentActor(actor, tx);
+    requireAdmin(trusted);
     const [snap, org, dept] = await Promise.all([
       tx.get(ref),
       tx.get(actor.org),
@@ -109,6 +144,7 @@ export async function updateEmployee(actor, uid, patch) {
         : null,
     ]);
     assert(snap.exists, 404, "NOT_FOUND", "Employee not found.");
+    assert(canManageUser(trusted, snap.data()), 403, "FORBIDDEN", "You cannot manage this account.");
     assert(
       !patch.departmentId || dept?.data()?.active,
       409,
@@ -140,11 +176,12 @@ export async function updateEmployee(actor, uid, patch) {
   return get(actor.org.collection("employees"), uid);
 }
 export async function saveDepartment(actor, value, values, archive = false) {
-  requireAdmin(actor);
+  requirePermission(actor, "departments.manage");
   const ref = value
     ? actor.org.collection("departments").doc(id(value))
     : actor.org.collection("departments").doc();
   await actor.db.runTransaction(async (tx) => {
+    requirePermission(await currentActor(actor, tx), "departments.manage");
     const snap = await tx.get(ref);
     const employees = await tx.get(
       actor.org.collection("employees").where("departmentId", "==", ref.id),
@@ -169,7 +206,7 @@ export async function saveDepartment(actor, value, values, archive = false) {
 }
 export const publicEmployees = async (actor) =>
   (await list(actor.org.collection("employees"))).map((e) =>
-    actor.role === "admin"
+    hasPermission(actor, "employees.modify")
       ? e
       : {
           id: e.id,
@@ -177,5 +214,8 @@ export const publicEmployees = async (actor) =>
           departmentId: e.departmentId,
           active: e.active,
           designation: e.designation,
+          role: e.role,
+          uid: e.uid,
+          organizationId: e.organizationId,
         },
   );

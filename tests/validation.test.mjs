@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   employeePatch,
+  holidayPatch,
   departmentPatch,
   leaveTypePatch,
   balanceSchema,
@@ -9,6 +10,7 @@ import {
 } from "../src/lib/validation/schemas.js";
 test("partial updates never inject creation defaults", () => {
   assert.deepEqual(employeePatch.parse({ active: false }), { active: false });
+  assert.deepEqual(holidayPatch.parse({ name: "Renamed holiday" }), { name: "Renamed holiday" });
   assert.deepEqual(employeePatch.parse({ name: "Amin" }), { name: "Amin" });
   assert.deepEqual(departmentPatch.parse({ name: "Operations" }), {
     name: "Operations",

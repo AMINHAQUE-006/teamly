@@ -17,11 +17,12 @@ export function AuthProvider({ children }) {
   const cache = useQueryClient();
   useEffect(() => {
     if (!auth) return;
-    let generation = 0;
+    let generation = 0, previousUid = null;
     const unsubscribe = onIdTokenChanged(auth, async (user) => {
       const run = ++generation;
-      setLoading(true);
-      cache.clear();
+      const identityChanged = previousUid !== (user?.uid || null);
+      previousUid = user?.uid || null;
+      if (identityChanged) { setLoading(true); cache.clear(); }
       if (!user) {
         setCurrentUser(null);
         setLoading(false);

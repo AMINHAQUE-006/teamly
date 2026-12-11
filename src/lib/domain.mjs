@@ -1,3 +1,4 @@
+import { canReviewLeave, hasPermission } from "./rbac.mjs";
 export class AppError extends Error {
   constructor(status, code, message) {
     super(message);
@@ -38,7 +39,7 @@ export function datesBetween(start, end, maxDays = 366) {
     new Date(+first + i * 86400000).toISOString().slice(0, 10),
   );
 }
-export function calculateDays(start, end, workingDays = [0, 1, 2, 3, 4, 5, 6]) {
+export function calculateDays(start, end, workingDays = [0, 1, 2, 3, 4, 5, 6], holidays = []) {
   assert(
     start.slice(0, 4) === end.slice(0, 4),
     400,
@@ -46,31 +47,31 @@ export function calculateDays(start, end, workingDays = [0, 1, 2, 3, 4, 5, 6]) {
     "Split requests across calendar years.",
   );
   const days = datesBetween(start, end).filter((day) =>
-    workingDays.includes(dateOnly(day).getUTCDay()),
+    workingDays.includes(dateOnly(day).getUTCDay()) && !holidays.includes(day),
   );
   assert(
     days.length > 0,
     400,
     "VALIDATION_ERROR",
-    "Request must include a working day.",
+    "Request must include a chargeable working day after excluding holidays.",
   );
   return days;
 }
 export const overlap = (a, b) =>
   a.leaveStartDate <= b.leaveEndDate && b.leaveStartDate <= a.leaveEndDate;
-export function transition(request, action, actor, today) {
+export function transition(request, action, actor, today, requester) {
   assert(
-    actor.role === "admin" || request.employeeId === actor.uid,
+    hasPermission(actor, "leave.review") || request.employeeId === actor.uid,
     403,
     "FORBIDDEN",
     "This request belongs to another employee.",
   );
   if (action === "approve" || action === "reject") {
     assert(
-      actor.role === "admin",
+      canReviewLeave(actor, requester),
       403,
       "FORBIDDEN",
-      "Administrator access required.",
+      "An eligible reviewer with a strictly higher role is required.",
     );
     assert(
       request.employeeId !== actor.uid,
@@ -87,6 +88,7 @@ export function transition(request, action, actor, today) {
     return action === "approve" ? "APPROVED" : "REJECTED";
   }
   assert(action === "cancel", 400, "VALIDATION_ERROR", "Unknown action.");
+  assert(request.employeeId === actor.uid, 403, "FORBIDDEN", "Only the requester can cancel leave.");
   assert(
     ["PENDING", "APPROVED"].includes(request.status),
     409,
@@ -168,7 +170,7 @@ export function assertMembership(member, employee, orgId) {
       member.organizationId === orgId &&
       employee &&
       employee.active &&
-      ["admin", "employee"].includes(employee.role),
+      ["admin", "manager", "employee"].includes(employee.role),
     403,
     "FORBIDDEN",
     "Active organization membership required.",

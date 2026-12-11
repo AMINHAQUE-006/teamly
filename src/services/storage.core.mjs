@@ -1,4 +1,5 @@
 // @ts-check
+import { canReviewLeave, hasPermission } from "../lib/rbac.mjs";
 import { ObjectId } from "mongodb";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -265,7 +266,7 @@ export function createStorageService(getStorage) {
       path;
     if (purpose === "branding") {
       assert(
-        actor.role === "admin",
+        hasPermission(actor, "settings.manage"),
         403,
         "FORBIDDEN",
         "Only administrators can change organization logos.",
@@ -279,7 +280,7 @@ export function createStorageService(getStorage) {
         .get();
       assert(request.exists, 404, "NOT_FOUND", "Leave request not found.");
       assert(
-        actor.role === "admin" || request.data().employeeId === actor.uid,
+        hasPermission(actor, "employees.modify") || request.data().employeeId === actor.uid,
         403,
         "FORBIDDEN",
         "Request belongs to another employee.",
@@ -289,7 +290,7 @@ export function createStorageService(getStorage) {
     } else {
       ownerId = resourceId(form.get("employeeId") || actor.uid);
       assert(
-        ownerId === actor.uid || actor.role === "admin",
+        ownerId === actor.uid || hasPermission(actor, "employees.modify"),
         403,
         "FORBIDDEN",
         "Employee belongs to another account.",
@@ -365,7 +366,15 @@ export function createStorageService(getStorage) {
   }
   async function getFileMetadata(actor, logicalId) {
     const { meta } = await getRecord(actor, logicalId);
-    authorizeFile(actor, meta);
+    let reviewer = false;
+    const associatedRequest = meta.requestId || meta.objectPath?.match(/\/leave-requests\/([^/]+)\//)?.[1];
+    if (["attachments", "medical"].includes(meta.purpose) && meta.ownerId !== actor.uid) {
+      const request = associatedRequest && (await actor.org.collection("leaveRequests").doc(associatedRequest).get()).data();
+      const requester = request && (await actor.org.collection("employees").doc(request.employeeId).get()).data();
+      reviewer = canReviewLeave(actor, requester);
+      assert(reviewer, 403, "FORBIDDEN", "Attachment is outside your review scope.");
+    }
+    authorizeFile(actor, meta, false, reviewer);
     assert(
       !meta.state || meta.state === "ready",
       404,

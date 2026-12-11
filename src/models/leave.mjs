@@ -30,6 +30,10 @@ export const leaveRequestSchema = schema({
   reason: { type: String, required: true, maxlength: 1000 },
   remarks: { type: String, maxlength: 500 },
   processedBy: String,
+  reviewerRole: { type: String, enum: ["admin", "manager", "employee"] },
+  decisionAt: String,
+  decisions: { type: [Schema.Types.Mixed], default: undefined },
+  applicableHolidays: { type: [Schema.Types.Mixed], default: undefined },
   approvedBy: String,
   approvedOn: String,
   rejectedBy: String,
@@ -98,3 +102,6 @@ leaveBalanceSchema.index(
   { organizationId: 1, employeeId: 1, year: 1 },
   { unique: true },
 );
+
+leaveRequestSchema.index({ organizationId: 1, status: 1, createdAt: -1, _id: 1 });
+leaveRequestSchema.index({ organizationId: 1, departmentId: 1, leaveStartDate: 1, leaveEndDate: 1 });

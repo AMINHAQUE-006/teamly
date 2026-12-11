@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { passwordSchema } from "../password-policy.mjs";
 const key = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 const name = z.string().trim().min(1).max(100);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -6,17 +7,27 @@ export const employeeSchema = z
   .object({
     name,
     email: z.email().max(254),
+    password: passwordSchema,
+    confirmPassword: z.string(),
     departmentId: key.nullable().default(null),
-    role: z.enum(["admin", "employee"]).default("employee"),
+    role: z.enum(["admin", "manager", "employee"]).default("employee"),
+    employeeIdentifier: z.string().trim().max(100).default(""),
+    workCalendarId: key.nullable().default(null),
     active: z.boolean().default(true),
     designation: z.string().trim().max(100).default(""),
   })
-  .strict();
+  .strict()
+  .refine((v) => v.password === v.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match.",
+  });
 export const employeePatch = z
   .object({
     name,
     departmentId: key.nullable(),
-    role: z.enum(["admin", "employee"]),
+    role: z.enum(["admin", "manager", "employee"]),
+    employeeIdentifier: z.string().trim().max(100),
+    workCalendarId: key.nullable(),
     active: z.boolean(),
     designation: z.string().trim().max(100),
   })
@@ -117,3 +128,50 @@ export const leaveTypePatch = z
   })
   .partial()
   .strict();
+
+export const holidaySchema = z
+  .object({
+    name,
+    date,
+    description: z.string().trim().max(1000).default(""),
+    category: z.enum(["public", "company", "optional"]).default("company"),
+    scope: z
+      .enum(["organization", "departments", "calendar"])
+      .default("organization"),
+    departmentIds: z.array(key).max(100).default([]),
+    calendarId: key.nullable().default(null),
+    active: z.boolean().default(true),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    if (v.scope === "departments" && !v.departmentIds.length)
+      ctx.addIssue({
+        code: "custom",
+        path: ["departmentIds"],
+        message: "Select at least one department.",
+      });
+    if (v.scope === "calendar" && !v.calendarId)
+      ctx.addIssue({
+        code: "custom",
+        path: ["calendarId"],
+        message: "Select a work calendar.",
+      });
+    if (new Set(v.departmentIds).size !== v.departmentIds.length)
+      ctx.addIssue({
+        code: "custom",
+        path: ["departmentIds"],
+        message: "Duplicate departments.",
+      });
+  });
+export const leavePreviewSchema = leaveSchema.pick({
+  leaveTypeCode: true,
+  leaveStartDate: true,
+  leaveEndDate: true,
+});
+
+export const holidayPatch = z.object({
+  name, date, description: z.string().trim().max(1000),
+  category: z.enum(["public", "company", "optional"]),
+  scope: z.enum(["organization", "departments", "calendar"]),
+  departmentIds: z.array(key).max(100), calendarId: key.nullable(), active: z.boolean(),
+}).partial().strict();

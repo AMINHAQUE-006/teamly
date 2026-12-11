@@ -16,6 +16,7 @@ async function handle(request, context) {
         "leave/requests",
         "leave/types",
         "files",
+        "holidays",
       ].includes(path.join("/"));
     return Response.json(
       { success: true, data },

@@ -8,6 +8,7 @@ import {
   Field,
   Heading,
   Panel,
+  Pager,
   PrivateFileButton,
   State,
   useAction,
@@ -102,10 +103,8 @@ function TypeForm({ type, onClose }) {
 }
 export default function Settings() {
   const query = useResource("settings"),
-    types = useResource("leave/types"),
     files = useResource("files"),
     action = useAction();
-  const [selected, setSelected] = useState(undefined);
   async function save(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -175,7 +174,8 @@ export default function Settings() {
                   <p className="mt-3 text-sm text-muted-foreground">
                     All seven days are counted by default, preserving the
                     previous inclusive calendar-day policy. Changes affect new
-                    requests only. No holiday or half-day calculations.
+                    requests only. Applicable holidays are excluded. Half days
+                    are not supported.
                   </p>
                 </fieldset>
                 <Button disabled={action.isPending}>Save settings</Button>
@@ -216,60 +216,76 @@ export default function Settings() {
               ))}
           </div>
         </Panel>
-        <Panel title="Leave types">
-          <Button className="mb-4" onClick={() => setSelected(null)}>
-            Create leave type
-          </Button>
-          {selected !== undefined && (
-            <TypeForm
-              key={selected?.id || "new"}
-              type={selected}
-              onClose={() => setSelected(undefined)}
-            />
-          )}
-          <State query={types}>
-            <ul className="divide-y">
-              {types.data?.map((type) => (
-                <li
-                  className="flex flex-wrap items-center justify-between gap-3 py-4 text-sm"
-                  key={type.id}
-                >
-                  <span>
-                    <strong>{type.name}</strong> ({type.code}) ?{" "}
-                    {type.yearlyQuota} days | {type.paid ? "Paid" : "Unpaid"} |{" "}
-                    {type.active ? "Active" : "Archived"}
-                  </span>
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setSelected(type)}
-                    >
-                      Edit
-                    </Button>
-                    {type.active && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={action.isPending}
-                        onClick={() =>
-                          action.mutate({
-                            path: `leave/types/${type.id}`,
-                            method: "DELETE",
-                          })
-                        }
-                      >
-                        Archive
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            {!types.data?.length && <Empty>No leave types yet.</Empty>}
-          </State>
-        </Panel>
+        <LeaveTypes />
+        <AuditLogs />
       </div>
     </AdminOnly>
   );
+}
+
+export function LeaveTypes() {
+  const types = useResource("leave/types"),
+    action = useAction();
+  const [selected, setSelected] = useState(undefined);
+  return (
+    <Panel title="Leave types">
+      <Button className="mb-4" onClick={() => setSelected(null)}>
+        Create leave type
+      </Button>
+      {selected !== undefined && (
+        <TypeForm
+          key={selected?.id || "new"}
+          type={selected}
+          onClose={() => setSelected(undefined)}
+        />
+      )}
+      <State query={types}>
+        <ul className="divide-y">
+          {types.data?.map((type) => (
+            <li
+              className="flex flex-wrap items-center justify-between gap-3 py-4 text-sm"
+              key={type.id}
+            >
+              <span>
+                <strong>{type.name}</strong> ({type.code}) ? {type.yearlyQuota}{" "}
+                days | {type.paid ? "Paid" : "Unpaid"} |{" "}
+                {type.active ? "Active" : "Archived"}
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSelected(type)}
+                >
+                  Edit
+                </Button>
+                {type.active && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={action.isPending}
+                    onClick={() =>
+                      action.mutate({
+                        path: `leave/types/${type.id}`,
+                        method: "DELETE",
+                      })
+                    }
+                  >
+                    Archive
+                  </Button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+        {!types.data?.length && <Empty>No leave types yet.</Empty>}
+      </State>
+    </Panel>
+  );
+}
+
+function AuditLogs() {
+  const [page, setPage] = useState(1);
+  const query = useResource("audit-logs", { page });
+  return <Panel title="Audit logs"><State query={query}><ul className="divide-y">{query.data?.items.map((e) => <li key={e.id} className="py-3 text-sm">{e.createdAt} | {e.actorId} | {e.action} | {e.resource}/{e.resourceId}<p className="text-muted-foreground">Changed fields: {Array.isArray(e.changes) ? e.changes.join(", ") : "Recorded"}</p></li>)}</ul><Pager data={query.data} page={page} setPage={setPage} /></State></Panel>;
 }

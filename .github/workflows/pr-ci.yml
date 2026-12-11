@@ -18,6 +18,8 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run typecheck
+      - run: npm run typecheck:design-system
+      - run: npm run test:database
       - run: npm run security:scan
       - run: npm audit --audit-level=high
       - run: npm run build

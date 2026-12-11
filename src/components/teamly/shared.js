@@ -7,6 +7,7 @@ import { api } from "@/lib/api/client";
 import { PageHeader, EmptyState } from "@/components/shared";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { hasPermission } from "@/lib/rbac.mjs";
 import { useAuth } from "@/contexts/authContext";
 export const useResource = (path, query = {}) =>
   useQuery({
@@ -38,16 +39,25 @@ export function State({ query, children }) {
     );
   return children;
 }
-export function AdminOnly({ children }) {
+export function PermissionOnly({ permission, children }) {
   const { currentUser } = useAuth();
-  return currentUser?.role === "admin" ? (
+  return hasPermission(currentUser, permission) ? (
     children
   ) : (
-    <p role="alert">Administrator access required.</p>
+    <p role="alert">You do not have access to this page.</p>
+  );
+}
+export function AdminOnly({ children }) {
+  return (
+    <PermissionOnly permission="settings.manage">{children}</PermissionOnly>
   );
 }
 export function Heading({ title, description, children }) {
-  return <PageHeader title={title} description={description} className="mb-6">{children}</PageHeader>;
+  return (
+    <PageHeader title={title} description={description} className="mb-6">
+      {children}
+    </PageHeader>
+  );
 }
 export function Empty({ children = "No records yet." }) {
   return <EmptyState title={children} />;

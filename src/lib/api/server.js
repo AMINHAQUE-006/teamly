@@ -1,17 +1,12 @@
 import "server-only";
+import { requirePermission } from "../rbac.mjs";
 import { adminAuth } from "../../firebase/server.js";
 import { database } from "../../repositories/database.mjs";
 import { authenticateIdentity } from "../../services/authentication.mjs";
 import { AppError, assert } from "../domain.mjs";
 
 export const authenticate = (request) => authenticateIdentity(request, { auth: { verifyIdToken: (...args) => adminAuth().verifyIdToken(...args) }, getDatabase: database });
-export const requireAdmin = (actor) =>
-  assert(
-    actor.role === "admin",
-    403,
-    "FORBIDDEN",
-    "Administrator access required.",
-  );
+export const requireAdmin = (actor) => requirePermission(actor, "settings.manage");
 export function id(value) {
   assert(
     typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value),

@@ -16,9 +16,12 @@ export const employeeSchema = schema({
   },
   departmentId: String,
   designation: { type: String, maxlength: 100 },
-  role: { type: String, enum: ["admin", "employee"], required: true },
+  role: { type: String, enum: ["admin", "manager", "employee"], required: true },
+  employeeIdentifier: String,
+  workCalendarId: String,
   active: { type: Boolean, required: true },
   demo: Boolean,
+  provisioningPending: Boolean,
   revision: integer(),
   ...files,
 });

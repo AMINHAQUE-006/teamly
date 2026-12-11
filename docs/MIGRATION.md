@@ -54,3 +54,20 @@ Repeat reconciliation under the write freeze immediately before changing applica
 Keep the source unchanged until acceptance. Before any target business writes, rollback can restore the previous application revision against the untouched source. After target writes begin, switching back loses those changes unless an operator performs a deliberate reverse reconciliation; no automatic reverse migration is provided. Never run both application versions accepting writes.
 
 Migration planning currently holds one organization's records in memory. Source collection reads are paged in groups of 500; very large organizations need a streaming plan/manifest extension. Ready GridFS checks inspect metadata and length, not a full byte checksum or chunk integrity scan. Production source credentials/data were not used for this implementation's isolated tests. Keep historical Firestore files until production compatibility acceptance; remove them in a separate reviewed cleanup.
+
+## MongoDB holiday scope migration (Phase 2)
+
+This is separate from Firestore import. Existing admin and employee roles are unchanged; manager is additive. No employee, UID, password, organization owner, balance, request status, decision or charged-date migration is needed.
+
+The existing holiday unique index `(organizationId,date,calendarId)` cannot represent multiple department scopes on one date. The new model uses a normalized scopeKey (scope + sorted department IDs + calendar ID) and a partial unique `(organizationId,date,scopeKey)` index. Existing holidays without scope are interpreted as calendar-specific when calendarId exists, otherwise organization-wide. Missing category means company holiday. Existing inactive records remain inactive.
+
+```sh
+# Uses configured TEAMLY_ORGANIZATION_ID; reads only, including index inspection.
+npm run migrate:holidays
+# Pause application writes, inspect dry-run conflicts, then explicitly apply.
+npm run migrate:holidays -- --apply
+```
+
+Dry-run reports proposed update counts, conflicting dates/scopes and the old index name, without creating collections/indexes or writing records. Apply refuses duplicate scopes, backfills only holiday scope/category/active metadata, appends audit field names transactionally, creates missing indexes and finally drops only the exact legacy unique date/calendar index. It never calls syncIndexes or drops collections. Run one operator at a time under a write pause. Re-running is idempotent; a failure after metadata commit is safely resumable. The old index is global to the collection; rehearse all organizations' current holiday data before changing it in a shared database.
+
+Application logic supports unmigrated holiday records for reads and calculations, but department-scoped writes on existing installations require completion of this index migration. New installations create only the new indexes. Back up through your normal MongoDB process before rollout. Rolling application code back after using department scopes requires separate index compatibility review; do not blindly recreate the old unique index. Production migration is an operator rollout step and was not executed by the development verification suite.

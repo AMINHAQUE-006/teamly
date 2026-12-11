@@ -1,6 +1,19 @@
 import { multipart } from "./multipart";
 import "server-only";
 import { z } from "zod";
+import { queryLeaveRequests } from "@/repositories/leave-queries.mjs";
+import {
+  canReviewLeave,
+  requirePermission,
+  hasPermission,
+  canManageBalance,
+} from "@/lib/rbac.mjs";
+import {
+  queryHolidays,
+  getHoliday,
+  saveHoliday,
+} from "@/services/holiday.service";
+import { todayIn } from "@/lib/domain.mjs";
 import { assert } from "@/lib/domain.mjs";
 import { body, get, id, list, now, paginate, requireAdmin } from "./server";
 import * as schema from "@/lib/validation/schemas";
@@ -16,6 +29,7 @@ import {
   editLeave,
   initializeBalance,
   submitLeave,
+  previewLeave,
 } from "@/services/leave.service";
 import { dashboard, getAvailability } from "@/services/availability.service";
 import {
@@ -29,14 +43,21 @@ export async function dispatch(request, actor, path) {
   const method = request.method,
     route = path.join("/"),
     params = new URL(request.url).searchParams;
-  if (
-    path[0] === "employees" ||
-    (["departments", "settings"].includes(path[0]) && method !== "GET") ||
-    (path[0] === "leave" &&
-      ["types", "balances"].includes(path[1]) &&
-      method !== "GET")
-  )
-    requireAdmin(actor);
+  if (path[0] === "employees")
+    requirePermission(
+      actor,
+      method === "GET"
+        ? "employees.view"
+        : method === "POST"
+          ? "employees.create"
+          : "employees.modify",
+    );
+  if (path[0] === "departments" && method !== "GET")
+    requirePermission(actor, "departments.manage");
+  if (path[0] === "leave" && path[1] === "types" && method !== "GET")
+    requirePermission(actor, "leaveTypes.manage");
+  if (path[0] === "leave" && path[1] === "balances" && method !== "GET")
+    requirePermission(actor, "balances.manage");
   const is = (verb, value) => method === verb && route === value;
   if (is("GET", "me"))
     return {
@@ -67,7 +88,6 @@ export async function dispatch(request, actor, path) {
     return values;
   }
   if (is("GET", "employees")) {
-    requireAdmin(actor);
     let rows = await publicEmployees(actor);
     if (params.has("search")) {
       const search = params.get("search").toLowerCase();
@@ -87,9 +107,12 @@ export async function dispatch(request, actor, path) {
   if (is("POST", "employees"))
     return createEmployee(actor, await body(request, schema.employeeSchema));
   if (path[0] === "employees" && path.length === 2) {
-    requireAdmin(actor);
-    if (method === "GET")
-      return get(actor.org.collection("employees"), path[1]);
+    if (method === "GET") {
+      const rows = await publicEmployees(actor);
+      const row = rows.find((e) => e.id === id(path[1]));
+      assert(row, 404, "NOT_FOUND", "Employee not found.");
+      return row;
+    }
     if (method === "PATCH")
       return updateEmployee(
         actor,
@@ -120,7 +143,7 @@ export async function dispatch(request, actor, path) {
   }
   if (is("GET", "leave/types")) return list(actor.org.collection("leaveTypes"));
   if (is("POST", "leave/types")) {
-    requireAdmin(actor);
+    requirePermission(actor, "leaveTypes.manage");
     const values = await body(request, schema.leaveTypeSchema);
     await actor.org
       .collection("leaveTypes")
@@ -134,7 +157,7 @@ export async function dispatch(request, actor, path) {
     path.length === 3 &&
     ["PATCH", "DELETE"].includes(method)
   ) {
-    requireAdmin(actor);
+    requirePermission(actor, "leaveTypes.manage");
     const ref = actor.org.collection("leaveTypes").doc(id(path[2]));
     const values =
       method === "DELETE"
@@ -145,40 +168,62 @@ export async function dispatch(request, actor, path) {
     return get(actor.org.collection("leaveTypes"), path[2]);
   }
   if (is("GET", "leave/requests")) {
-    let query = actor.org.collection("leaveRequests");
-    if (actor.role !== "admin" || params.get("mine") === "true")
-      query = query.where("employeeId", "==", actor.uid);
-    let rows = await list(query);
-    for (const field of ["status", "employeeId", "leaveTypeCode"])
-      if (params.has(field))
-        rows = rows.filter((r) => r[field] === params.get(field));
-    if (params.has("from")) {
-      const { dateOnly } = await import("@/lib/domain.mjs");
-      dateOnly(params.get("from"));
-      rows = rows.filter((r) => r.leaveEndDate >= params.get("from"));
-    }
-    if (params.has("to")) {
-      const { dateOnly } = await import("@/lib/domain.mjs");
-      dateOnly(params.get("to"));
-      rows = rows.filter((r) => r.leaveStartDate <= params.get("to"));
-    }
-    return paginate(
-      rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-      params,
+    const settings = (await actor.org.get()).data();
+    params.set("today", todayIn(settings.timeZone));
+    const result = await queryLeaveRequests(actor, params);
+    result.items = result.items.map((r) =>
+      withActions(
+        actor,
+        r,
+        {
+          uid: r.employeeId,
+          role: r.requesterRole,
+          organizationId: actor.organizationId,
+          active: true,
+        },
+        params.get("today"),
+      ),
     );
+    return result;
   }
+  if (is("POST", "leave/preview"))
+    return previewLeave(actor, await body(request, schema.leavePreviewSchema));
   if (is("POST", "leave/requests"))
     return submitLeave(actor, await body(request, schema.leaveSchema));
   if (path[0] === "leave" && path[1] === "requests" && path.length === 3) {
     if (method === "GET") {
       const row = await get(actor.org.collection("leaveRequests"), path[2]);
+      const requester = await get(
+        actor.org.collection("employees"),
+        row.employeeId,
+      );
       assert(
-        actor.role === "admin" || row.employeeId === actor.uid,
+        row.employeeId === actor.uid || canReviewLeave(actor, requester),
         403,
         "FORBIDDEN",
-        "Request belongs to another employee.",
+        "Request is outside your authorized scope.",
       );
-      return row;
+      const settings = (await actor.org.get()).data();
+      const department = requester.departmentId
+        ? await actor.org
+            .collection("departments")
+            .doc(requester.departmentId)
+            .get()
+        : null;
+      const balance = await actor.org
+        .collection("leaveBalances")
+        .doc(`${row.employeeId}_${row.year}`)
+        .get();
+      return {
+        ...withActions(actor, row, requester, todayIn(settings.timeZone)),
+        requesterRole: requester.role,
+        departmentName: department?.data()?.name || "Unassigned",
+        designation: requester.designation || "",
+        balance:
+          balance
+            .data()
+            ?.leaves.find((l) => l.leaveTypeCode === row.leaveTypeCode) || null,
+      };
     }
     if (method === "PATCH")
       return editLeave(
@@ -211,10 +256,31 @@ export async function dispatch(request, actor, path) {
       "VALIDATION_ERROR",
       "Invalid year.",
     );
-    const uid = actor.role === "admin" ? params.get("employeeId") : actor.uid;
+    const uid = hasPermission(actor, "balances.manage")
+      ? params.get("employeeId")
+      : actor.uid;
+    if (uid && uid !== actor.uid && actor.role === "manager")
+      assert(
+        canManageBalance(
+          actor,
+          await get(actor.org.collection("employees"), id(uid)),
+        ),
+        403,
+        "FORBIDDEN",
+        "Allocation is outside your scope.",
+      );
     let query = actor.org.collection("leaveBalances");
     if (uid) query = query.where("employeeId", "==", id(uid));
-    return (await list(query)).filter((b) => b.year === year);
+    query = query.where("year", "==", year);
+    const rows = await list(query);
+    if (actor.role !== "manager" || uid) return rows;
+    const employees = await publicEmployees(actor);
+    const eligible = new Set(
+      employees.filter((e) => canManageBalance(actor, e)).map((e) => e.id),
+    );
+    return rows.filter(
+      (b) => eligible.has(b.employeeId) || b.employeeId === actor.uid,
+    );
   }
   if (is("POST", "leave/balances")) {
     const values = await body(
@@ -234,6 +300,43 @@ export async function dispatch(request, actor, path) {
       path[2],
       await body(request, schema.balanceSchema),
     );
+  if (is("GET", "audit-logs")) {
+    requirePermission(actor, "audit.view");
+    const { pageOptions } = await import("@/repositories/leave-queries.mjs");
+    const { page, limit } = pageOptions(params),
+      filter = { organizationId: actor.organizationId };
+    const [rows, totalCount] = await Promise.all([
+      actor.db.models.auditLogs
+        .find(filter)
+        .sort({ createdAt: -1, _id: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean()
+        .exec(),
+      actor.db.models.auditLogs.countDocuments(filter),
+    ]);
+    return {
+      items: rows.map(({ _id, recordId, ...r }) => ({ ...r, id: recordId })),
+      totalCount,
+      totalPages: Math.ceil(totalCount / limit),
+      currentPage: page,
+    };
+  }
+  if (is("GET", "work-calendars"))
+    return list(actor.org.collection("workCalendars"));
+  if (is("GET", "holidays")) return queryHolidays(actor, params);
+  if (is("POST", "holidays"))
+    return saveHoliday(actor, null, await body(request, schema.holidaySchema));
+  if (path[0] === "holidays" && path.length === 2) {
+    if (method === "GET") return getHoliday(actor, path[1]);
+    if (method === "PATCH")
+      return saveHoliday(
+        actor,
+        path[1],
+        await body(request, schema.holidayPatch),
+      );
+    if (method === "DELETE") return saveHoliday(actor, path[1], {}, true);
+  }
   if (is("GET", "availability")) return getAvailability(actor, params);
   if (is("GET", "availability/conflicts"))
     return (await getAvailability(actor, params)).filter((row) => row.conflict);
@@ -269,16 +372,50 @@ export async function dispatch(request, actor, path) {
       const ref = actor.org.collection("notifications").doc(id(path[1]));
       const current = await tx.get(ref);
       assert(current.exists, 404, "NOT_FOUND", "Notification not found.");
-      tx.update(ref, { readBy: [...new Set([...current.data().readBy, actor.uid])] });
+      tx.update(ref, {
+        readBy: [...new Set([...current.data().readBy, actor.uid])],
+      });
     });
     return { id: path[1], isRead: true };
   }
   if (is("GET", "files")) {
     let query = actor.org.collection("files");
-    if (actor.role !== "admin") query = query.where("ownerId", "==", actor.uid);
-    return (await list(query)).filter(
+    if (params.get("requestId")) {
+      const row = await get(
+        actor.org.collection("leaveRequests"),
+        id(params.get("requestId")),
+      );
+      const requester = await get(
+        actor.org.collection("employees"),
+        row.employeeId,
+      );
+      assert(
+        row.employeeId === actor.uid || canReviewLeave(actor, requester),
+        403,
+        "FORBIDDEN",
+        "Request is outside your authorized scope.",
+      );
+      query = query.where("requestId", "==", row.id);
+    } else if (actor.role !== "admin")
+      query = query.where("ownerId", "==", actor.uid);
+    const files = (await list(query)).filter(
       (file) => !file.state || file.state === "ready",
     );
+    const visible = [];
+    for (const file of files) {
+      if (
+        ["attachments", "medical"].includes(file.purpose) &&
+        file.ownerId !== actor.uid
+      ) {
+        const owner = await actor.org
+          .collection("employees")
+          .doc(file.ownerId)
+          .get();
+        if (!canReviewLeave(actor, owner.data())) continue;
+      }
+      visible.push(file);
+    }
+    return visible;
   }
   if (is("POST", "files")) return uploadFile(actor, await multipart(request));
   if (path[0] === "files" && path.length === 2) {
@@ -289,4 +426,19 @@ export async function dispatch(request, actor, path) {
     if (method === "DELETE") return deleteFile(actor, path[1]);
   }
   assert(false, 404, "NOT_FOUND", "Endpoint or method not found.");
+}
+
+function withActions(actor, request, requester, today) {
+  return {
+    ...request,
+    actions: {
+      approve: request.status === "PENDING" && canReviewLeave(actor, requester),
+      reject: request.status === "PENDING" && canReviewLeave(actor, requester),
+      edit: request.employeeId === actor.uid && request.status === "PENDING",
+      cancel:
+        request.employeeId === actor.uid &&
+        (request.status === "PENDING" ||
+          (request.status === "APPROVED" && request.leaveStartDate > today)),
+    },
+  };
 }

@@ -62,11 +62,11 @@ test("employees cannot approve or act on another employee's request", () => {
   );
 });
 test("admin can review pending requests and duplicate decisions fail", () => {
-  assert.equal(transition(request, "approve", admin, "2027-01-01"), "APPROVED");
-  assert.equal(transition(request, "reject", admin, "2027-01-01"), "REJECTED");
+  assert.equal(transition(request, "approve", admin, "2027-01-01", employee), "APPROVED");
+  assert.equal(transition(request, "reject", admin, "2027-01-01", employee), "REJECTED");
   for (const status of ["APPROVED", "REJECTED", "CANCELLED"])
     assert.throws(() =>
-      transition({ ...request, status }, "approve", admin, "2027-01-01"),
+      transition({ ...request, status }, "approve", admin, "2027-01-01", employee),
     );
 });
 test("administrators cannot approve their own requests", () =>

@@ -1,4 +1,5 @@
 // @ts-check
+import { hasPermission } from "../rbac.mjs";
 import { AppError, assert } from "../domain.mjs";
 const MiB = 1024 * 1024;
 const variables = {
@@ -119,7 +120,7 @@ export async function validateFile(file, purpose, env = process.env) {
   );
   return { name, contentType, size: file.size, maxBytes: limits[purpose] };
 }
-export function authorizeFile(actor, file, write = false) {
+export function authorizeFile(actor, file, write = false, reviewer = false) {
   assert(
     file.organizationId === actor.organizationId,
     403,
@@ -128,14 +129,14 @@ export function authorizeFile(actor, file, write = false) {
   );
   if (file.purpose === "branding")
     assert(
-      !write || actor.role === "admin",
+      !write || hasPermission(actor, "settings.manage"),
       403,
       "FORBIDDEN",
       "Only administrators can change organization logos.",
     );
   else
     assert(
-      actor.role === "admin" || file.ownerId === actor.uid,
+      hasPermission(actor, "employees.modify") || file.ownerId === actor.uid || (!write && reviewer),
       403,
       "FORBIDDEN",
       "You do not have access to this file.",

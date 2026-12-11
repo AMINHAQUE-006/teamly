@@ -30,6 +30,7 @@ class CollectionRepository {
     assert(value === null || ["string", "number", "boolean"].includes(typeof value), 400, "INVALID_QUERY", "Invalid filter value.");
     return new CollectionRepository(this.db, this.name, this.organizationId, { ...this.filter, [field]: { $eq: value } }, this.count);
   }
+  matching(filter) { return new CollectionRepository(this.db, this.name, this.organizationId, { ...this.filter, ...filter }, this.count); }
   limit(count) { return new CollectionRepository(this.db, this.name, this.organizationId, this.filter, count); }
   criteria() { return { ...this.filter, ...(this.organizationId && { organizationId: this.organizationId }) }; }
   async read(session) {

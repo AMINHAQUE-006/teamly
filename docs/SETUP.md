@@ -25,6 +25,7 @@ npm test
 npm run test:database
 npm run lint
 npm run typecheck
+npm run typecheck:design-system
 npm run security:scan
 npm run build
 npm run test:integration
@@ -46,3 +47,13 @@ npm run storage:cleanup -- --organization teamly --apply
 ```
 
 The cleanup command is an explicit deletion operation on orphaned file bytes and metadata. Schedule it only under the operator's normal retention process. The migration command never deletes Firestore data or file bytes.
+
+## Workforce enhancement rollout
+
+Enable Firebase Email/Password sign-in. Keep any Firebase project password policy aligned with (or stronger than) the shared Teamly policy. Super Admin assigns a unique initial password in Employees; communicate it through your organization's approved channel. Forgot Password remains recovery. Every role can open My Profile > Account & Security > Change Password and reauthenticate directly with Firebase.
+
+Existing MongoDB deployments must rehearse `npm run migrate:holidays` (dry-run) and then the explicit `--apply` mode described in [MIGRATION.md](MIGRATION.md), with application writes paused. This removes only the superseded holiday date/calendar unique index after creating the new scoped indexes. It does not reset existing accounts or leave data. No role migration is necessary: existing admin/employee values retain their meaning. Assign manager roles explicitly as Super Admin.
+
+Managers administer leave types from Leave Balances and use Departments, Leave Requests and Holidays for operational work. Organization security settings and audit logs remain restricted. Existing configured work calendars are selectable for employee assignments and holiday scope; organization weekdays remain the fallback. Demo seeding creates fictional records across all three roles without Firebase accounts or reusable credentials; it never changes existing fixture roles on rerun.
+
+Windows: stop a running development server before `npm ci` if native CSS/SWC binaries are locked, then restart it. Integration requires a supported Java runtime for the pinned Firebase CLI, localhost:9099 and localhost:3018 free, and public binary download access on the first run.

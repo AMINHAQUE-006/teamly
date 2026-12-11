@@ -41,7 +41,7 @@ await run(async () => {
         uid: e.id,
         email: `${e.id}@example.invalid`,
         designation: "Demo employee",
-        role: "employee",
+        role: e.id === "demo-riley" ? "manager" : e.id === "demo-jules" ? "admin" : "employee",
         active: true,
         demo: true,
         revision: 0,

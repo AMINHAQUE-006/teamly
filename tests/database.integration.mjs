@@ -8,6 +8,11 @@ import { createDatabase } from "../src/repositories/database.mjs";
 import { initializeAdministrator } from "../src/services/administrator.mjs";
 import { authenticateIdentity } from "../src/services/authentication.mjs";
 import { submitLeave, actOnLeave, initializeBalance, adjustBalance } from "../src/services/leave.service.js";
+import { createEmployee, updateEmployee } from "../src/services/employee.service.js";
+import { saveHoliday, queryHolidays } from "../src/services/holiday.service.js";
+import { queryLeaveRequests } from "../src/repositories/leave-queries.mjs";
+import { migrateHolidays } from "../src/migrations/holidays.mjs";
+import { getAvailability } from "../src/services/availability.service.js";
 import { planMigration, applyMigration, reconcileExtras } from "../src/migrations/firestore.mjs";
 import { createStorageService } from "../src/services/storage.core.mjs";
 import { mongoStorage } from "../src/lib/storage/mongodb.mjs";
@@ -174,6 +179,96 @@ test("MongoDB foundation integration (isolated replica set, never configured Atl
       await service.deleteFile(f.actor, file.id);
       assert.equal((await f.org.collection("files").doc(file.id).get()).exists, false);
       assert.equal((await f.org.collection("fileCleanup").get()).size, 0);
+    });
+    async function managerFor(f, suffix = "manager") {
+      const uid = `${f.orgId}_${suffix}`;
+      await f.org.collection("employees").doc(uid).create({ uid, name: "Manager", email: `${uid}@example.invalid`, active: true, role: "manager" });
+      return { ...f.admin, uid, role: "manager" };
+    }
+    await t.test("hierarchical decisions revalidate Mongo roles, reject forged roles and preserve balances", async () => {
+      const f = await fixture(), manager = await managerFor(f), peer = await managerFor(f, "peer");
+      const employeeRequest = await submitLeave(f.actor, leave());
+      await actOnLeave(manager, employeeRequest.id, "approve", "Coverage checked");
+      const saved = (await f.org.collection("leaveRequests").doc(employeeRequest.id).get()).data();
+      assert.equal(saved.reviewerRole, "manager"); assert.ok(saved.decisionAt);
+      await assert.rejects(actOnLeave(manager, employeeRequest.id, "approve", ""), { code: "INVALID_TRANSITION" });
+      const managerRequest = await submitLeave(manager, leave("2099-06-12", "2099-06-12", "LWP"));
+      for (const actor of [manager, peer, { ...f.actor, role: "admin" }]) await assert.rejects(actOnLeave(actor, managerRequest.id, "approve", ""), { status: 403 });
+      assert.equal((await queryLeaveRequests(manager, new URLSearchParams())).totalCount, 1);
+      await assert.rejects(initializeBalance(manager, manager.uid, 2099), { status: 403 });
+      await assert.rejects(initializeBalance(manager, f.admin.uid, 2099), { status: 403 });
+      await assert.rejects(adjustBalance(manager, `${f.uid}_2099`, { leaves: [{ leaveTypeCode: "PL", allocated: 5, balance: 5 }] }), { code: "RESERVED_BALANCE" });
+      await assert.rejects(updateEmployee(manager, manager.uid, { role: "admin" }), { status: 403 });
+      await f.org.collection("employees").doc(f.uid).update({ role: "manager" });
+      await assert.rejects(actOnLeave(manager, (await submitLeave(f.actor, leave("2099-06-15"))).id, "approve", ""), { status: 403 });
+      await actOnLeave(f.admin, managerRequest.id, "approve", "Eligible higher-rank decision");
+      assert.equal((await f.org.collection("leaveRequests").doc(managerRequest.id).get()).data().status, "APPROVED");
+      const adminRequest = await submitLeave(f.admin, leave("2099-06-16", "2099-06-16", "LWP"));
+      await assert.rejects(actOnLeave(f.admin, adminRequest.id, "approve", ""), { status: 403 });
+      const notifications = (await f.org.collection("notifications").get()).docs.map((d) => d.data());
+      assert.equal(notifications.some((n) => n.requestId === managerRequest.id && n.recipientId === manager.uid && n.event.startsWith("submitted")), false);
+      assert.ok(notifications.some((n) => n.requestId === managerRequest.id && n.recipientId === f.admin.uid));
+    });
+    await t.test("holidays are scoped, optional days stay chargeable, snapshots survive edits and non-working days avoid staffing alarms", async () => {
+      const f = await fixture(), manager = await managerFor(f);
+      await f.org.collection("departments").doc("dept").create({ name: "Department", active: true, minimumStaffing: 10 });
+      await f.org.collection("employees").doc(f.uid).update({ departmentId: "dept" });
+      await assert.rejects(saveHoliday(f.actor, null, { name: "Forbidden", date: "2099-06-10" }), { status: 403 });
+      const h = await saveHoliday(manager, null, { name: "Company day", date: "2099-06-11", category: "company", scope: "departments", departmentIds: ["dept"] });
+      await saveHoliday(manager, null, { name: "Optional day", date: "2099-06-12", category: "optional" });
+      await saveHoliday(manager, null, { name: "Other department day", date: "2099-06-10", scope: "departments", departmentIds: ["dept"] });
+      const request = await submitLeave(f.actor, leave("2099-06-10", "2099-06-12"));
+      assert.deepEqual(request.chargedDates, ["2099-06-12"]); assert.equal((await balance(f)).balance, 4);
+      await assert.rejects(submitLeave(f.actor, leave("2099-06-11")), { code: "VALIDATION_ERROR" });
+      const changed = await saveHoliday(manager, h.id, { name: "Moved day", date: "2099-06-13", category: "company", scope: "departments", departmentIds: ["dept"] });
+      assert.equal(changed.impactCount, 1);
+      assert.deepEqual((await f.org.collection("leaveRequests").doc(request.id).get()).data().chargedDates, ["2099-06-12"]);
+      assert.equal((await balance(f)).balance, 4);
+      await saveHoliday(manager, null, { name: "Closed", date: "2099-06-14" });
+      const rows = await getAvailability(manager, new URLSearchParams({ from: "2099-06-14" }));
+      assert.equal(rows[0].nonWorkingDay, true); assert.equal(rows[0].conflict, false);
+      const own = { ...f.actor, departmentId: "dept" };
+      assert.equal((await queryHolidays(own, new URLSearchParams({ year: "2099" }))).totalCount, 4);
+      const before = await f.org.collection("holidays").get();
+      assert.equal((await migrateHolidays(db.connection, f.orgId)).dryRun, true);
+      assert.equal((await f.org.collection("holidays").get()).size, before.size);
+    });
+    await t.test("initial credentials stay in Firebase only; provisioning failures leave disabled recoverable accounts", async () => {
+      const f = await fixture(), accounts = new Map(); let failEnable = false;
+      const auth = {
+        async createUser(data) { if (accounts.has(data.uid)) throw Object.assign(new Error(), { code: "auth/uid-already-exists" }); accounts.set(data.uid, { ...data }); },
+        async getUser(uid) { return accounts.get(uid); },
+        async setCustomUserClaims(uid, claims) { accounts.get(uid).customClaims = claims; },
+        async updateUser(uid, patch) { if (failEnable) throw new Error("Simulated enable failure"); Object.assign(accounts.get(uid), patch); },
+      };
+      const values = { name: "New Employee", email: "new@example.invalid", password: "Unique-Test-1!", confirmPassword: "Unique-Test-1!" };
+      const employee = await createEmployee(f.admin, values, { auth });
+      assert.equal(accounts.get(employee.uid).password, values.password); assert.equal(accounts.get(employee.uid).disabled, false);
+      for (const key of ["password", "confirmPassword"]) { assert.equal(employee[key], undefined); assert.equal((await f.org.collection("employees").doc(employee.uid).get()).data()[key], undefined); }
+      const audit = await db.models.auditLogs.find({ organizationId: f.orgId }).lean();
+      assert.equal(JSON.stringify(audit).includes(values.password), false);
+      assert.equal(JSON.stringify(audit).includes('"password"'), false);
+      await assert.rejects(createEmployee(f.admin, values, { auth }), { code: "CONFLICT" });
+      failEnable = true;
+      await assert.rejects(createEmployee(f.admin, { ...values, email: "retry@example.invalid" }, { auth }));
+      const pending = [...accounts.values()].find((u) => u.email === "retry@example.invalid"); assert.equal(pending.disabled, true);
+      failEnable = false;
+      const recovered = await createEmployee(f.admin, { ...values, email: "retry@example.invalid" }, { auth });
+      assert.equal(recovered.provisioningPending, false); assert.equal(accounts.get(recovered.uid).disabled, false);
+    });
+    await t.test("database filtering and stable paging work beyond 5000 requests without collection reads", async () => {
+      const f = await fixture(), manager = await managerFor(f), peer = await managerFor(f, "peer");
+      const rows = Array.from({ length: 5012 }, (_, i) => ({ _id: `${f.orgId}:bulk${i}`, recordId: `bulk${i}`, organizationId: f.orgId, employeeId: i < 5010 ? f.uid : peer.uid, employeeName: i < 5010 ? "employee" : "Manager", leaveTypeCode: "LWP", leaveStartDate: "2099-06-10", leaveEndDate: "2099-06-10", chargedDates: ["2099-06-10"], days: 1, year: 2099, type: "UNPAID", paid: false, reserved: false, status: "PENDING", reason: "Large dataset test", createdAt: "2099-01-01T00:00:00.000Z" }));
+      await db.models.leaveRequests.insertMany(rows);
+      const first = await queryLeaveRequests(manager, new URLSearchParams({ page: "1", limit: "100", search: "employee", status: "PENDING", from: "2099-06-10", to: "2099-06-10", leaveTypeCode: "LWP" }));
+      const second = await queryLeaveRequests(manager, new URLSearchParams({ page: "2", limit: "100" }));
+      assert.equal(first.totalCount, 5010); assert.equal(first.items.length, 100); assert.equal(first.summary.PENDING, 5010);
+      assert.equal(new Set([...first.items, ...second.items].map((r) => r.id)).size, 200);
+      assert.ok(second.items.every((r) => r.employeeId === f.uid));
+      assert.equal((await queryLeaveRequests(manager, new URLSearchParams({ employeeId: peer.uid }))).totalCount, 0);
+      assert.equal((await queryLeaveRequests(f.admin, new URLSearchParams())).totalCount, 5012);
+      assert.equal((await queryLeaveRequests(manager, new URLSearchParams({ search: ".*" }))).totalCount, 0);
+      const other = await fixture(); assert.equal((await queryLeaveRequests(other.admin, new URLSearchParams())).totalCount, 0);
     });
     await t.test("failed connection clears its cache and subsequent connection retries succeed", async () => {
       await closeMongo();

@@ -1,4 +1,7 @@
 "use client";
+import { useAuth } from "@/contexts/authContext";
+import { canManageBalance, hasPermission } from "@/lib/rbac.mjs";
+import { LeaveTypes } from "./Settings";
 import { useState } from "react";
 import {
   useAllEmployeesLeaveBalance,
@@ -7,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  AdminOnly,
+  PermissionOnly,
   Empty,
   Field,
   Heading,
@@ -81,7 +84,41 @@ function BalanceEditor({ balance }) {
     </form>
   );
 }
+function PersonalBalances() {
+  const query = useAllEmployeesLeaveBalance(new Date().getFullYear());
+  return (
+    <>
+      <Heading
+        title="My Balances"
+        description="Available paid leave and annual allocations."
+      />
+      <State query={query}>
+        {query.data?.map((b) => (
+          <Panel title={String(b.year)} key={b.id}>
+            {b.leaves.map((l) => (
+              <p key={l.leaveTypeCode}>
+                {l.leaveTypeCode}: {l.balance} available of {l.allocated}
+              </p>
+            ))}
+          </Panel>
+        ))}
+        {!query.data?.length && (
+          <Empty>Balances have not been initialized.</Empty>
+        )}
+      </State>
+    </>
+  );
+}
 export default function Balances() {
+  const { currentUser } = useAuth();
+  return hasPermission(currentUser, "balances.manage") ? (
+    <ManagedBalances />
+  ) : (
+    <PersonalBalances />
+  );
+}
+function ManagedBalances() {
+  const { currentUser } = useAuth();
   const [year, setYear] = useState(new Date().getFullYear()),
     [page, setPage] = useState(1),
     [search, setSearch] = useState("");
@@ -89,7 +126,7 @@ export default function Balances() {
     balances = useAllEmployeesLeaveBalance(year),
     action = useAction();
   return (
-    <AdminOnly>
+    <PermissionOnly permission="balances.manage">
       <Heading
         title="Leave balances"
         description="Allocate paid leave for each year. Reserved leave remains protected during adjustments."
@@ -117,30 +154,34 @@ export default function Balances() {
       <State query={employees}>
         <State query={balances}>
           <div className="grid gap-4 lg:grid-cols-2">
-            {employees.data?.items.map((e) => {
-              const balance = balances.data?.find((b) => b.employeeId === e.id);
-              return (
-                <Panel key={e.id} title={e.name}>
-                  {balance && <BalanceEditor balance={balance} />}
-                  <Button
-                    className="mt-3"
-                    size="sm"
-                    variant="outline"
-                    disabled={action.isPending}
-                    onClick={() =>
-                      action.mutate({
-                        path: "leave/balances",
-                        body: { employeeId: e.id, year },
-                      })
-                    }
-                  >
-                    {balance
-                      ? "Add missing leave types"
-                      : "Initialize balances"}
-                  </Button>
-                </Panel>
-              );
-            })}
+            {employees.data?.items
+              .filter((e) => canManageBalance(currentUser, e))
+              .map((e) => {
+                const balance = balances.data?.find(
+                  (b) => b.employeeId === e.id,
+                );
+                return (
+                  <Panel key={e.id} title={e.name}>
+                    {balance && <BalanceEditor balance={balance} />}
+                    <Button
+                      className="mt-3"
+                      size="sm"
+                      variant="outline"
+                      disabled={action.isPending}
+                      onClick={() =>
+                        action.mutate({
+                          path: "leave/balances",
+                          body: { employeeId: e.id, year },
+                        })
+                      }
+                    >
+                      {balance
+                        ? "Add missing leave types"
+                        : "Initialize balances"}
+                    </Button>
+                  </Panel>
+                );
+              })}
           </div>
           {!employees.data?.items.length && (
             <Empty>No matching employees.</Empty>
@@ -148,6 +189,9 @@ export default function Balances() {
           <Pager data={employees.data} page={page} setPage={setPage} />
         </State>
       </State>
-    </AdminOnly>
+      <div className="mt-6">
+        <LeaveTypes />
+      </div>
+    </PermissionOnly>
   );
 }

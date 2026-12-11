@@ -1,4 +1,10 @@
 "use client";
+import {
+  navigationFor,
+  NAVIGATION,
+  hasPermission,
+  ROLES,
+} from "@/lib/rbac.mjs";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
@@ -7,20 +13,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/authContext";
 import { Button } from "@/components/ui/button";
-const employeeLinks = [
-  ["dashboard", "Dashboard"],
-  ["leave", "My leave"],
-  ["calendar", "Team calendar"],
-  ["notifications", "Notifications"],
-  ["profile", "My profile"],
-];
-const adminLinks = [
-  ["employees", "Employees"],
-  ["departments", "Departments"],
-  ["requests", "Leave requests"],
-  ["balances", "Leave balances"],
-  ["settings", "Settings"],
-];
 export default function Shell({ children }) {
   const { currentUser, loading, error, logout } = useAuth();
   const settings = useQuery({
@@ -39,11 +31,12 @@ export default function Shell({ children }) {
         {error || "Loading your workspace..."}
       </main>
     );
-  const links = [
-    ...employeeLinks.slice(0, 1),
-    ...(currentUser.role === "admin" ? adminLinks : []),
-    ...employeeLinks.slice(1),
-  ];
+  const links = navigationFor(currentUser);
+  const routePermission = NAVIGATION.find(
+    ([route]) => pathname === `/${route}`,
+  )?.[2];
+  const allowed =
+    !routePermission || hasPermission(currentUser, routePermission);
   return (
     <div className="min-h-screen bg-muted/30">
       <header className="border-b bg-background px-4 py-4 md:px-8">
@@ -64,7 +57,7 @@ export default function Shell({ children }) {
           </Link>
           <div className="flex items-center gap-3 text-sm">
             <span>
-              {currentUser.name} | {currentUser.role}
+              {currentUser.name} | {ROLES[currentUser.role]?.label}
             </span>
             <Button
               size="sm"
@@ -95,7 +88,13 @@ export default function Shell({ children }) {
             </Link>
           ))}
         </nav>
-        <main className="min-w-0 p-4 md:p-8">{children}</main>
+        <main className="min-w-0 p-4 md:p-8">
+          {allowed ? (
+            children
+          ) : (
+            <p role="alert">You do not have access to this page.</p>
+          )}
+        </main>
       </div>
     </div>
   );

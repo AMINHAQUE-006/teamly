@@ -1,4 +1,6 @@
 "use client";
+import AccountSecurity from "./AccountSecurity";
+import { ROLES } from "@/lib/rbac.mjs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -13,6 +15,7 @@ import {
   useResource,
 } from "./shared";
 export default function Profile() {
+  const departments = useResource("departments");
   const query = useResource("me"),
     files = useResource("files"),
     action = useAction();
@@ -45,7 +48,7 @@ export default function Profile() {
       <div className="space-y-5">
         <State query={query}>
           {query.data && (
-            <Panel title={query.data.name}>
+            <Panel title="Personal information">
               <PrivateImage
                 key={query.data.profileFileId}
                 fileId={query.data.profileFileId}
@@ -53,7 +56,13 @@ export default function Profile() {
                 size={80}
               />
               <p className="mb-4 mt-3 text-sm">
-                {query.data.email} | {query.data.role}
+                {query.data.email} | {ROLES[query.data.role]?.label}
+                <br />
+                {query.data.name} |{" "}
+                {query.data.employeeIdentifier || query.data.id}
+                <br />
+                {departments.data?.find((d) => d.id === query.data.departmentId)
+                  ?.name || "Unassigned department"}
               </p>
               <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
                 <Field label="Full name">
@@ -76,6 +85,7 @@ export default function Profile() {
             </Panel>
           )}
         </State>
+        {query.data && <AccountSecurity employee={query.data} />}
         <Panel title="Private files">
           <form onSubmit={upload} className="grid gap-4 sm:grid-cols-2">
             <Field label="File purpose">

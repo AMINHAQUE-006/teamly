@@ -19,7 +19,8 @@
     "db:indexes": "node --conditions=react-server scripts/db-indexes.mjs",
     "migrate:firestore": "node --conditions=react-server scripts/migrate-firestore.mjs",
     "test:database": "node --conditions=react-server --test tests/database.integration.mjs",
-    "typecheck:design-system": "tsc --project jsconfig.design-system.json"
+    "typecheck:design-system": "tsc --project jsconfig.design-system.json",
+    "migrate:holidays": "node --conditions=react-server scripts/migrate-holidays.mjs"
   },
   "dependencies": {
     "@next/env": "^16.1.6",

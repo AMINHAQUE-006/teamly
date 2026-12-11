@@ -1,13 +1,26 @@
 import "server-only";
+import { createHash } from "node:crypto";
+import { currentActor } from "./authorization.mjs";
+import {
+  requirePermission,
+  canManageBalance,
+  canReviewLeave,
+} from "../lib/rbac.mjs";
+import { leaveImpact } from "../lib/holiday-rules.mjs";
+import { employeeCalendar, holidaysInRange } from "./holiday.service.js";
 import {
   assert,
-  calculateDays,
   overlap,
   reserveBalance,
   todayIn,
   transition,
 } from "../lib/domain.mjs";
-import { get, id, now, requireAdmin } from "../lib/api/server.js";
+import {
+  leaveSchema,
+  reasonSchema,
+  balanceSchema,
+} from "../lib/validation/schemas.js";
+import { get, id, now } from "../lib/api/server.js";
 
 const balanceRef = (actor, uid, year) =>
   actor.org.collection("leaveBalances").doc(`${uid}_${year}`);
@@ -20,21 +33,65 @@ const notification = (
   audience = "employee",
 ) => {
   tx.create(
-    actor.org.collection("notifications").doc(`${requestId}_${event}`),
+    actor.org
+      .collection("notifications")
+      .doc(
+        `${requestId}_${createHash("sha256").update(event).digest("hex").slice(0, 32)}`,
+      ),
     {
       requestId,
       event,
       recipientId,
       audience,
-      message: `Leave request ${event}.`,
+      message: `Leave request ${event.split("_")[0]}.`,
       createdAt: now(),
       readBy: [],
     },
   );
 };
+export async function previewLeave(actor, values) {
+  requirePermission(actor, "leave.apply");
+  const [employee, org, type, balance] = await Promise.all([
+    get(actor.org.collection("employees"), actor.uid),
+    actor.org.get(),
+    get(actor.org.collection("leaveTypes"), values.leaveTypeCode),
+    balanceRef(
+      actor,
+      actor.uid,
+      Number(values.leaveStartDate.slice(0, 4)),
+    ).get(),
+  ]);
+  assert(type.active, 400, "VALIDATION_ERROR", "Select an active leave type.");
+  const calendar = await employeeCalendar(actor, employee, org.data());
+  const holidays = await holidaysInRange(
+    actor,
+    values.leaveStartDate,
+    values.leaveEndDate,
+  );
+  const impact = leaveImpact(
+    values.leaveStartDate,
+    values.leaveEndDate,
+    calendar.workingDays,
+    holidays,
+    employee,
+  );
+  const available =
+    balance.data()?.leaves.find((l) => l.leaveTypeCode === values.leaveTypeCode)
+      ?.balance ?? null;
+  return {
+    ...impact,
+    availableBalance: type.paid ? available : null,
+    remainingBalance:
+      type.paid && available !== null ? available - impact.days : null,
+    paid: type.paid,
+  };
+}
 export async function submitLeave(actor, values) {
+  values = leaveSchema.parse(values);
   const request = actor.org.collection("leaveRequests").doc();
   await actor.db.runTransaction(async (tx) => {
+    const trusted = await currentActor(actor, tx);
+    requirePermission(trusted, "leave.apply");
     const employeeRef = actor.org.collection("employees").doc(actor.uid);
     const year = Number(values.leaveStartDate.slice(0, 4));
     const balRef = balanceRef(actor, actor.uid, year);
@@ -46,7 +103,12 @@ export async function submitLeave(actor, values) {
       tx.get(
         actor.org
           .collection("leaveRequests")
-          .where("employeeId", "==", actor.uid),
+          .where("employeeId", "==", actor.uid)
+          .matching({
+            status: { $in: ["PENDING", "APPROVED"] },
+            leaveStartDate: { $lte: values.leaveEndDate },
+            leaveEndDate: { $gte: values.leaveStartDate },
+          }),
       ),
     ]);
     assert(employee.data()?.active, 403, "FORBIDDEN", "Employee is inactive.");
@@ -56,11 +118,26 @@ export async function submitLeave(actor, values) {
       "VALIDATION_ERROR",
       "Select an active leave type.",
     );
-    const chargedDates = calculateDays(
+    const holidays = await holidaysInRange(
+      actor,
       values.leaveStartDate,
       values.leaveEndDate,
-      org.data().workingDays,
+      tx,
     );
+    const calendar = await employeeCalendar(
+      actor,
+      employee.data(),
+      org.data(),
+      tx,
+    );
+    const impact = leaveImpact(
+      values.leaveStartDate,
+      values.leaveEndDate,
+      calendar.workingDays,
+      holidays,
+      employee.data(),
+    );
+    const { chargedDates, applicableHolidays } = impact;
     assert(
       values.leaveStartDate >= todayIn(org.data().timeZone),
       400,
@@ -113,6 +190,7 @@ export async function submitLeave(actor, values) {
       type: paid ? "PAID" : "UNPAID",
       paid,
       chargedDates,
+      applicableHolidays,
       days: chargedDates.length,
       year,
       status: "PENDING",
@@ -122,7 +200,21 @@ export async function submitLeave(actor, values) {
       remarks: "",
     });
     tx.update(employeeRef, { revision: (employee.data().revision || 0) + 1 });
-    notification(tx, actor, request.id, "submitted", null, "admins");
+    tx.update(actor.org, { revision: (org.data().revision || 0) + 1 });
+    const reviewers = await tx.get(
+      actor.org
+        .collection("employees")
+        .matching({ active: true, role: { $in: ["admin", "manager"] } }),
+    );
+    for (const reviewer of reviewers.docs)
+      if (canReviewLeave({ ...actor, ...reviewer.data() }, trusted))
+        notification(
+          tx,
+          actor,
+          request.id,
+          `submitted_${reviewer.id}`,
+          reviewer.id,
+        );
   });
   return get(actor.org.collection("leaveRequests"), request.id);
 }
@@ -132,12 +224,6 @@ export async function actOnLeave(actor, requestId, action, remarks) {
     const [snap, org] = await Promise.all([tx.get(ref), tx.get(actor.org)]);
     assert(snap.exists, 404, "NOT_FOUND", "Leave request not found.");
     const request = snap.data();
-    const status = transition(
-      request,
-      action,
-      actor,
-      todayIn(org.data().timeZone),
-    );
     const employeeRef = actor.org
       .collection("employees")
       .doc(request.employeeId);
@@ -146,6 +232,20 @@ export async function actOnLeave(actor, requestId, action, remarks) {
       tx.get(employeeRef),
       tx.get(balRef),
     ]);
+    const trusted = await currentActor(actor, tx);
+    const status = transition(
+      request,
+      action,
+      trusted,
+      todayIn(org.data().timeZone),
+      employee.data(),
+    );
+    assert(
+      action !== "reject" || remarks?.trim(),
+      400,
+      "VALIDATION_ERROR",
+      "Provide rejection remarks.",
+    );
     if (action === "approve")
       assert(
         employee.data()?.active,
@@ -184,32 +284,56 @@ export async function actOnLeave(actor, requestId, action, remarks) {
       remarks,
       updatedAt: now(),
       processedBy: actor.uid,
+      reviewerRole: trusted.role,
+      decisionAt: now(),
+      decisions: [
+        ...(request.decisions || []),
+        {
+          action,
+          actorId: trusted.uid,
+          actorName: trusted.name,
+          actorRole: trusted.role,
+          timestamp: now(),
+          remarks,
+        },
+      ],
       ...(status === "APPROVED" && {
-        approvedBy: actor.name,
+        approvedBy: trusted.name,
         approvedOn: now(),
       }),
       ...(status === "REJECTED" && {
-        rejectedBy: actor.name,
+        rejectedBy: trusted.name,
         rejectedOn: now(),
       }),
       ...(["REJECTED", "CANCELLED"].includes(status) && { reserved: false }),
     });
     if (employee.exists)
       tx.update(employeeRef, { revision: (employee.data().revision || 0) + 1 });
-    notification(
-      tx,
-      actor,
-      requestId,
-      action,
-      request.employeeId,
-      action === "cancel" ? "admins-and-employee" : "employee",
-    );
+    if (action === "cancel") {
+      const participants = await tx.get(
+        actor.org
+          .collection("employees")
+          .matching({ active: true, role: { $in: ["admin", "manager"] } }),
+      );
+      for (const reviewer of participants.docs)
+        if (canReviewLeave({ ...actor, ...reviewer.data() }, employee.data()))
+          notification(
+            tx,
+            actor,
+            requestId,
+            `cancel_${reviewer.id}`,
+            reviewer.id,
+          );
+    }
+    notification(tx, actor, requestId, action, request.employeeId, "employee");
   });
   return get(actor.org.collection("leaveRequests"), requestId);
 }
 export async function editLeave(actor, requestId, values) {
+  values = reasonSchema.parse(values);
   const ref = actor.org.collection("leaveRequests").doc(id(requestId));
   await actor.db.runTransaction(async (tx) => {
+    requirePermission(await currentActor(actor, tx), "leave.apply");
     const snap = await tx.get(ref);
     assert(snap.exists, 404, "NOT_FOUND", "Leave request not found.");
     assert(
@@ -229,7 +353,7 @@ export async function editLeave(actor, requestId, values) {
   return get(actor.org.collection("leaveRequests"), requestId);
 }
 export async function initializeBalance(actor, uid, year) {
-  requireAdmin(actor);
+  requirePermission(actor, "balances.manage");
   id(uid);
   assert(
     Number.isInteger(year) && year >= 2000 && year <= 2200,
@@ -245,6 +369,14 @@ export async function initializeBalance(actor, uid, year) {
       tx.get(actor.org.collection("leaveTypes")),
     ]);
     assert(employee.exists, 404, "NOT_FOUND", "Employee not found.");
+    const trusted = await currentActor(actor, tx);
+    assert(
+      canManageBalance(trusted, employee.data()),
+      403,
+      "FORBIDDEN",
+      "You may only manage employee allocations, excluding your own.",
+    );
+    tx.update(employee.ref, { revision: (employee.data().revision || 0) + 1 });
     const leaves = [...(snap.data()?.leaves || [])];
     for (const type of types.docs
       .map((d) => d.data())
@@ -261,12 +393,20 @@ export async function initializeBalance(actor, uid, year) {
   return get(actor.org.collection("leaveBalances"), ref.id);
 }
 export async function adjustBalance(actor, balanceId, values) {
-  requireAdmin(actor);
+  values = balanceSchema.parse(values);
+  requirePermission(actor, "balances.manage");
   const ref = actor.org.collection("leaveBalances").doc(id(balanceId));
   await actor.db.runTransaction(async (tx) => {
     const [snap, requests, types] = await Promise.all([
       tx.get(ref),
-      tx.get(actor.org.collection("leaveRequests")),
+      tx.get(
+        actor.org
+          .collection("leaveRequests")
+          .matching({
+            employeeId: balanceId.replace(/_[0-9]{4}$/, ""),
+            reserved: true,
+          }),
+      ),
       tx.get(actor.org.collection("leaveTypes")),
     ]);
     assert(
@@ -276,6 +416,17 @@ export async function adjustBalance(actor, balanceId, values) {
       "Balance not found. Initialize it first.",
     );
     const old = snap.data();
+    const target = await tx.get(
+      actor.org.collection("employees").doc(old.employeeId),
+    );
+    const trusted = await currentActor(actor, tx);
+    assert(
+      canManageBalance(trusted, target.data()),
+      403,
+      "FORBIDDEN",
+      "You may only manage employee allocations, excluding your own.",
+    );
+    tx.update(target.ref, { revision: (target.data().revision || 0) + 1 });
     assert(
       values.leaves.length === old.leaves.length &&
         old.leaves.every((l) =>
