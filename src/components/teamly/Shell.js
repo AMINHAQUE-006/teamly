@@ -57,7 +57,7 @@ export default function Shell({ children }) {
               fileId={settings.data?.logoFileId}
               alt="Organization logo"
             />
-            Teamly{" "}
+            Teamly
             <span className="hidden text-sm font-normal text-muted-foreground sm:inline">
               Plan together. Work better.
             </span>

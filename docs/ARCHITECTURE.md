@@ -40,8 +40,6 @@ All scoped collections have a unique organization/record index. Additional index
 
 Schemas validate identifiers, roles, statuses, names, dates, time zones, working weekdays, integer quantities, distinct balance entries, nonnegative balances, allocation bounds, charge snapshots and reservation states. Unknown fields fail validation rather than being silently discarded during migration. Legacy `id` fields are explicitly preserved.
 
-Holidays and work calendars have storage models in this phase. Existing leave calculations continue to use organization working weekdays; holiday exceptions, assignment rules and the advanced AttendQR policy engine are deferred.
-
 ## Transactions and concurrency
 
 Units of work use snapshot reads, majority writes and the primary read preference. Operations within a session run serially, including reads requested concurrently by existing services. Writes are buffered, validated as complete documents and flushed within the same transaction. The driver retries transient conflicts; concurrent first-creation duplicate-key conflicts receive bounded retries. Standalone MongoDB fails with `TRANSACTIONS_REQUIRED`.

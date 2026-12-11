@@ -26,11 +26,11 @@ const toastVariants = cva(
     variants: {
       variant: {
         default: "border bg-background text-foreground",
-        success: "border bg-success text-background drop-shadow-xs",
+        success: "border bg-success-background text-success border-success-border drop-shadow-xs",
         destructive:
           "destructive group border-destructive bg-destructive text-destructive-foreground",
         warning:
-          "destructive group border-[#ebb000] bg-[#ebb000] text-destructive-foreground drop-shadow-xs",
+          "destructive group border-warning-border bg-warning-background text-warning drop-shadow-xs",
       },
     },
     defaultVariants: {
@@ -66,7 +66,7 @@ const ToastClose = React.forwardRef(({ className, ...props }, ref) => (
   <ToastPrimitives.Close
     ref={ref}
     className={cn(
-      "absolute right-1 top-1 rounded-md p-1 text-foreground/50 opacity-0 transition-opacity hover:text-foreground focus:opacity-100 focus:outline-hidden focus:ring-1 group-hover:opacity-100 group-[.destructive]:text-red-300 hover:group-[.destructive]:text-red-50 focus:group-[.destructive]:ring-red-400 focus:group-[.destructive]:ring-offset-red-600",
+      "absolute right-1 top-1 rounded-md p-1 text-foreground/50 opacity-0 transition-opacity hover:text-foreground focus:opacity-100 focus:outline-hidden focus:ring-1 group-hover:opacity-100 group-[.destructive]:text-destructive-foreground hover:group-[.destructive]:text-destructive-foreground focus:group-[.destructive]:ring-ring focus:group-[.destructive]:ring-offset-background",
       className
     )}
     toast-close=""

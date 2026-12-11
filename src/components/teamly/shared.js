@@ -4,6 +4,8 @@ import Image from "next/image";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api/client";
+import { PageHeader, EmptyState } from "@/components/shared";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/authContext";
 export const useResource = (path, query = {}) =>
@@ -45,31 +47,17 @@ export function AdminOnly({ children }) {
   );
 }
 export function Heading({ title, description, children }) {
-  return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <h1>{title}</h1>
-        {description && (
-          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-        )}
-      </div>
-      {children}
-    </div>
-  );
+  return <PageHeader title={title} description={description} className="mb-6">{children}</PageHeader>;
 }
 export function Empty({ children = "No records yet." }) {
-  return (
-    <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-      {children}
-    </p>
-  );
+  return <EmptyState title={children} />;
 }
 export function Panel({ title, children }) {
   return (
-    <section className="rounded-xl border bg-card p-5 shadow-sm">
+    <Card className="p-5">
       {title && <h2 className="mb-4 text-lg">{title}</h2>}
       {children}
-    </section>
+    </Card>
   );
 }
 export function Field({ label, children }) {

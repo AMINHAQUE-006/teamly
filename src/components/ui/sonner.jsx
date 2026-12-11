@@ -3,6 +3,7 @@ import { useTheme } from "next-themes"
 import { Toaster as Sonner } from "sonner"
 
 const Toaster = ({
+  style,
   ...props
 }) => {
   const { theme = "system" } = useTheme()
@@ -11,6 +12,14 @@ const Toaster = ({
     <Sonner
       theme={theme}
       className="toaster group"
+      style={{
+        "--normal-bg": "hsl(var(--popover))", "--normal-text": "hsl(var(--popover-foreground))", "--normal-border": "hsl(var(--border))",
+        "--success-bg": "hsl(var(--success-background))", "--success-text": "hsl(var(--success))", "--success-border": "hsl(var(--success-border))",
+        "--warning-bg": "hsl(var(--warning-background))", "--warning-text": "hsl(var(--warning))", "--warning-border": "hsl(var(--warning-border))",
+        "--error-bg": "hsl(var(--error-background))", "--error-text": "hsl(var(--error))", "--error-border": "hsl(var(--error-border))",
+        "--info-bg": "hsl(var(--info-background))", "--info-text": "hsl(var(--info))", "--info-border": "hsl(var(--info-border))",
+        ...style,
+      }}
       toastOptions={{
         classNames: {
           toast:

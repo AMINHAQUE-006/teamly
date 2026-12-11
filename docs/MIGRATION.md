@@ -39,7 +39,7 @@ Apply refuses any preflight schema/reference/content conflict. It creates missin
 | File metadata and parent pointers | files, fileCleanup, employee/request/organization links |
 | GridFS bytes | Remain in the configured database/bucket; content length and organization/logical-ID/owner metadata checked |
 
-Supported scoped collections: employees, departments, leaveTypes, leaveRequests, leaveBalances, holidays, workCalendars, notifications, files, fileCleanup and auditLogs. Unknown collections, nested collections, unsupported value types and unknown schema fields require explicit mapping and fail closed. This tool does not import AttendQR data.
+Supported scoped collections: employees, departments, leaveTypes, leaveRequests, leaveBalances, holidays, workCalendars, notifications, files, fileCleanup and auditLogs. Unknown collections, nested collections, unsupported value types and unknown schema fields require explicit mapping and fail closed. This tool does not import  data.
 
 The script checks primary administrator membership, employee UID mappings, department/type/employee references, reservation coverage, file owners, request ownership and parent file pointers. It preserves recorded balances, dates, statuses, decisions and charge snapshots without recalculation. It does not invent missing charge history or silently repair corrupt data.
 

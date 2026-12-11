@@ -8,6 +8,7 @@ import {
   CommandEmpty,
   CommandGroup,
   CommandInput,
+  CommandList,
   CommandItem,
 } from "@/components/ui/command"
 import {
@@ -16,7 +17,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
-import { Checkbox } from "@/components/ui/checkbox"
 
 
 export function MultiSelectCombobox({
@@ -47,7 +47,7 @@ export function MultiSelectCombobox({
     .join(", ")
 
   return (
-    <Popover open={open} onOpenChange={setOpen} className="bg-red-500">
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
@@ -55,7 +55,7 @@ export function MultiSelectCombobox({
           aria-expanded={open}
           className="w-full justify-between"
         >
-          { placeholder}
+          {selectedLabels || placeholder}
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
@@ -64,6 +64,7 @@ export function MultiSelectCombobox({
   <Command>
     <CommandInput placeholder="Search..." />
 
+    <CommandList>
     {isPending ? (
       <CommandEmpty>Loading...</CommandEmpty>
     ) : isError ? (
@@ -79,7 +80,7 @@ export function MultiSelectCombobox({
             className="flex items-center justify-between"
           >
             <div className="flex items-center space-x-2">
-              <Checkbox checked={selected.includes(opt.value)} />
+              <span aria-hidden="true" className={cn("flex size-4 items-center justify-center rounded-sm border", selected.includes(opt.value) && "bg-primary text-primary-foreground")}>{selected.includes(opt.value) && <Check className="size-3" />}</span>
               <span>{opt.label}</span>
             </div>
             {selected.includes(opt.value) && (
@@ -89,6 +90,7 @@ export function MultiSelectCombobox({
         ))}
       </CommandGroup>
     )}
+    </CommandList>
   </Command>
 </PopoverContent>
 

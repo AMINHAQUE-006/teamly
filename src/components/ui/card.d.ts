@@ -1,0 +1,10 @@
+import type { HTMLAttributes, ForwardRefExoticComponent, RefAttributes } from "react";
+export type CardVariant = "default" | "subtle" | "elevated" | "accent" | "inverse" | "interactive";
+type Element = ForwardRefExoticComponent<HTMLAttributes<HTMLDivElement> & RefAttributes<HTMLDivElement>>;
+export const Card: ForwardRefExoticComponent<HTMLAttributes<HTMLDivElement> & {variant?: CardVariant} & RefAttributes<HTMLDivElement>>;
+export const CardHeader: Element;
+export const CardTitle: Element;
+export const CardDescription: Element;
+export const CardContent: Element;
+export const CardFooter: Element;
+export function cardVariants(props?: {variant?: CardVariant; className?: string}): string;

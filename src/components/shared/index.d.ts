@@ -1,0 +1,22 @@
+import type { ReactNode, ComponentType, ForwardRefExoticComponent, RefAttributes, InputHTMLAttributes, ButtonHTMLAttributes } from "react";
+export type CardVariant = "default" | "subtle" | "elevated" | "accent" | "inverse" | "interactive";
+export type LeaveStatus = "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+export interface Employee { id: string; name: string; src?: string }
+export const PageHeader: ComponentType<{title: ReactNode; description?: ReactNode; eyebrow?: string; children?: ReactNode; className?: string}>;
+export const SectionHeader: ComponentType<{title: ReactNode; description?: ReactNode; children?: ReactNode}>;
+export const MetricCard: ComponentType<{label: ReactNode; value: ReactNode; description?: ReactNode; variant?: CardVariant; children?: ReactNode}>;
+export const StatusBadge: ComponentType<{status: LeaveStatus | "AVAILABLE" | "ON_LEAVE" | (string & {}); className?: string}>;
+export const LeaveStatusBadge: typeof StatusBadge;
+export const AvailabilityBadge: ComponentType<{available?: boolean}>;
+export const AvailabilityProgress: ComponentType<{available: number; total: number; minimum?: number; label?: string}>;
+export const EmployeeAvatar: ComponentType<{name: string; src?: string; className?: string}>;
+export const AvatarGroup: ComponentType<{employees: Employee[]; limit?: number}>;
+export const EmptyState: ComponentType<{title?: ReactNode; description?: ReactNode; children?: ReactNode}>;
+export const LoadingState: ComponentType<{label?: string}>;
+export const ErrorState: ComponentType<{message: ReactNode; onRetry?: () => void}>;
+export const SearchInput: ForwardRefExoticComponent<InputHTMLAttributes<HTMLInputElement> & RefAttributes<HTMLInputElement>>;
+export const FilterBar: ComponentType<{children?: ReactNode; label?: string}>;
+export const IconButton: ComponentType<ButtonHTMLAttributes<HTMLButtonElement> & {label: string; children: ReactNode}>;
+export const StaffingAlert: ComponentType<{title?: ReactNode; children?: ReactNode; critical?: boolean}>;
+export const ChartContainer: ComponentType<{title: ReactNode; description?: ReactNode; children?: ReactNode}>;
+export const CoverageChart: ComponentType<{data: {label: string; value: number}[]; label?: string; max?: number}>;

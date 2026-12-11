@@ -5,7 +5,7 @@ Scope: local implementation and isolated verification; no production data or inf
 
 ## Completed implementation
 
-- Audited Teamly and selected AttendQR leave schemas, repositories, services, validation/calculation utilities and tests. Findings and intentional behavioral differences are in [AUDIT.md](AUDIT.md).
+- Audited Teamly and selected leave schemas, repositories, services, validation/calculation utilities and tests. Findings and intentional behavioral differences are in [AUDIT.md](AUDIT.md).
 - Replaced Firestore runtime business-record access with server-only Mongoose repositories. Firebase Authentication remains the identity provider. Next.js, REST, TanStack Query, UI and customized shadcn components are preserved.
 - Added one reusable MongoDB connection/promise and shared it with GridFS. Initial failures clear the cache; configuration changes require a restart. Automatic collection/index creation is disabled.
 - Added fourteen models: organizations, users, memberships, employees, departments, leave types, requests, balances, holidays, work calendars, notifications, files, cleanup jobs and audit logs. Added organization compound indexes, UID/type/year uniqueness, strict schemas and domain validation.
@@ -39,9 +39,6 @@ Tests use disposable local MongoDB replica sets and the Firebase Auth emulator, 
 7. Holidays and work calendars have persistence models only. Advanced policies, holiday-aware calculation, shifts, pro-rata, carry-forward and manager/HR approval hierarchies are deferred.
 8. Audit retention, cleanup scheduling and database operational controls are not automatically configured. No external infrastructure was changed.
 
-## Next phase recommendations
-
-Start with production-copy migration rehearsal and source/target reconciliation. Add repository pagination and aggregate availability queries before increasing query caps. Then adapt the AttendQR policy utilities behind a dedicated assessment service, keeping recorded charges immutable and adding policy version snapshots. Extend integration coverage alongside each policy feature; preserve current lifecycle and isolation tests.
 
 ## Changed files
 

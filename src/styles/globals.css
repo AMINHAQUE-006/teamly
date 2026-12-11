@@ -1,46 +1,55 @@
 @import "tailwindcss";
-
 @plugin 'tailwindcss-animate';
-
 @custom-variant dark (&:is(.dark *));
-
-@theme {
-  --color-success: #29be3b;
+/* HSL channel tokens preserve the installed shadcn/Tailwind 4 contract. */
+@theme inline {
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
-
   --color-card: hsl(var(--card));
   --color-card-foreground: hsl(var(--card-foreground));
-
   --color-popover: hsl(var(--popover));
   --color-popover-foreground: hsl(var(--popover-foreground));
-
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));
-
   --color-secondary: hsl(var(--secondary));
   --color-secondary-foreground: hsl(var(--secondary-foreground));
-
   --color-muted: hsl(var(--muted));
   --color-muted-foreground: hsl(var(--muted-foreground));
-
   --color-accent: hsl(var(--accent));
   --color-accent-foreground: hsl(var(--accent-foreground));
-
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
-
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
-
+  --color-surface-elevated: hsl(var(--surface-elevated));
+  --color-surface-subtle: hsl(var(--surface-subtle));
+  --color-surface-inverse: hsl(var(--surface-inverse));
+  --color-surface-inverse-foreground: hsl(var(--surface-inverse-foreground));
+  --color-botanical: hsl(var(--botanical));
+  --color-success: hsl(var(--success));
+  --color-success-background: hsl(var(--success-background));
+  --color-success-border: hsl(var(--success-border));
+  --color-warning: hsl(var(--warning));
+  --color-warning-background: hsl(var(--warning-background));
+  --color-warning-border: hsl(var(--warning-border));
+  --color-error: hsl(var(--error));
+  --color-error-background: hsl(var(--error-background));
+  --color-error-border: hsl(var(--error-border));
+  --color-info: hsl(var(--info));
+  --color-info-background: hsl(var(--info-background));
+  --color-info-border: hsl(var(--info-border));
+  --color-neutral: hsl(var(--neutral));
+  --color-neutral-background: hsl(var(--neutral-background));
+  --color-neutral-border: hsl(var(--neutral-border));
   --color-chart-1: hsl(var(--chart-1));
   --color-chart-2: hsl(var(--chart-2));
   --color-chart-3: hsl(var(--chart-3));
   --color-chart-4: hsl(var(--chart-4));
   --color-chart-5: hsl(var(--chart-5));
-
-  --color-sidebar: hsl(var(--sidebar-background));
+  --color-overlay: hsl(var(--overlay));
+  --color-sidebar: hsl(var(--sidebar));
+  --color-sidebar-background: hsl(var(--sidebar-background));
   --color-sidebar-foreground: hsl(var(--sidebar-foreground));
   --color-sidebar-primary: hsl(var(--sidebar-primary));
   --color-sidebar-primary-foreground: hsl(var(--sidebar-primary-foreground));
@@ -48,30 +57,268 @@
   --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
   --color-sidebar-border: hsl(var(--sidebar-border));
   --color-sidebar-ring: hsl(var(--sidebar-ring));
+  --color-available: hsl(var(--available));
+  --color-available-foreground: hsl(var(--available-foreground));
+  --color-available-background: hsl(var(--available-background));
+  --color-available-border: hsl(var(--available-border));
+  --color-on-leave: hsl(var(--on-leave));
+  --color-on-leave-foreground: hsl(var(--on-leave-foreground));
+  --color-on-leave-background: hsl(var(--on-leave-background));
+  --color-on-leave-border: hsl(var(--on-leave-border));
+  --color-pending: hsl(var(--pending));
+  --color-pending-foreground: hsl(var(--pending-foreground));
+  --color-pending-background: hsl(var(--pending-background));
+  --color-pending-border: hsl(var(--pending-border));
+  --color-approved: hsl(var(--approved));
+  --color-approved-foreground: hsl(var(--approved-foreground));
+  --color-approved-background: hsl(var(--approved-background));
+  --color-approved-border: hsl(var(--approved-border));
+  --color-rejected: hsl(var(--rejected));
+  --color-rejected-foreground: hsl(var(--rejected-foreground));
+  --color-rejected-background: hsl(var(--rejected-background));
+  --color-rejected-border: hsl(var(--rejected-border));
+  --color-cancelled: hsl(var(--cancelled));
+  --color-cancelled-foreground: hsl(var(--cancelled-foreground));
+  --color-cancelled-background: hsl(var(--cancelled-background));
+  --color-cancelled-border: hsl(var(--cancelled-border));
+  --color-staffing-conflict: hsl(var(--staffing-conflict));
+  --color-staffing-conflict-foreground: hsl(var(--staffing-conflict-foreground));
+  --color-staffing-conflict-background: hsl(var(--staffing-conflict-background));
+  --color-staffing-conflict-border: hsl(var(--staffing-conflict-border));
+  --color-staffing-critical: hsl(var(--staffing-critical));
+  --color-staffing-critical-foreground: hsl(var(--staffing-critical-foreground));
+  --color-staffing-critical-background: hsl(var(--staffing-critical-background));
+  --color-staffing-critical-border: hsl(var(--staffing-critical-border));
+  --color-success-foreground: hsl(var(--success-foreground));
+  --color-warning-foreground: hsl(var(--warning-foreground));
+  --color-error-foreground: hsl(var(--error-foreground));
+  --color-info-foreground: hsl(var(--info-foreground));
+  --color-neutral-foreground: hsl(var(--neutral-foreground));
 
-  --radius-lg: var(--radius);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-sm: calc(var(--radius) - 4px);
+  --font-sans: Arial, Helvetica, system-ui, sans-serif;
+  --radius-sm: var(--radius-control-small);
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-menu);
+  --radius-xl: var(--radius-card);
+  --radius-2xl: var(--radius-panel);
+  --radius-3xl: var(--radius-floating);
+  --shadow-xs: var(--elevation-flat);
+  --shadow-sm: var(--elevation-subtle);
+  --shadow-md: var(--elevation-card);
+  --shadow-lg: var(--elevation-floating);
+  --shadow-xl: var(--elevation-dialog);
 }
-
-/*
-  The default border color has changed to `currentcolor` in Tailwind CSS v4,
-  so we've added these compatibility styles to make sure everything still
-  looks the same as it did with Tailwind CSS v3.
-
-  If we ever want to remove these styles, we need to add an explicit border
-  color utility to any element that depends on these defaults.
-*/
 @layer base {
-  *,
-  ::after,
-  ::before,
-  ::backdrop,
-  ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
-  }
+:root {
+  --background: 52.50 28.57% 94.51%;
+  --foreground: 100.00 11.69% 15.10%;
+  --card: 48.00 100.00% 99.02%;
+  --card-foreground: 100.00 11.69% 15.10%;
+  --popover: 48.00 100.00% 99.02%;
+  --popover-foreground: 100.00 11.69% 15.10%;
+  --primary: 102.35 16.50% 20.20%;
+  --primary-foreground: 48.00 100.00% 99.02%;
+  --secondary: 78.62 35.80% 84.12%;
+  --secondary-foreground: 102.35 16.50% 20.20%;
+  --muted: 60.00 20.93% 91.57%;
+  --muted-foreground: 90.00 7.14% 38.43%;
+  --accent: 78.00 31.25% 87.45%;
+  --accent-foreground: 102.35 16.50% 20.20%;
+  --destructive: 10.34 41.63% 40.98%;
+  --destructive-foreground: 48.00 100.00% 99.02%;
+  --border: 65.00 17.14% 86.27%;
+  --input: 88.57 8.37% 49.22%;
+  --ring: 85.88 26.15% 38.24%;
+  --surface-elevated: 48.00 100.00% 99.02%;
+  --surface-subtle: 66.67 24.32% 92.75%;
+  --surface-inverse: 102.35 16.50% 20.20%;
+  --surface-inverse-foreground: 52.50 28.57% 94.51%;
+  --botanical: 90.00 24.78% 55.69%;
+  --success: 95.12 27.89% 28.82%;
+  --success-background: 82.86 34.43% 88.04%;
+  --success-border: 87.27 27.73% 76.67%;
+  --warning: 38.62 60.84% 28.04%;
+  --warning-background: 40.00 56.25% 87.45%;
+  --warning-border: 38.71 44.29% 72.55%;
+  --error: 10.98 41.41% 38.82%;
+  --error-background: 15.56 50.94% 89.61%;
+  --error-border: 15.85 45.30% 77.06%;
+  --info: 192.94 32.08% 31.18%;
+  --info-background: 185.00 24.00% 90.20%;
+  --info-border: 187.50 21.05% 77.65%;
+  --neutral: 95.00 6.32% 37.25%;
+  --neutral-background: 73.33 20.93% 91.57%;
+  --neutral-border: 77.14 15.22% 81.96%;
+  --chart-1: 90.61 21.21% 45.29%;
+  --chart-2: 102.35 16.50% 20.20%;
+  --chart-3: 82.86 22.34% 63.14%;
+  --chart-4: 35.33 36.00% 49.02%;
+  --chart-5: 13.57 33.87% 48.63%;
+  --overlay: 111.43 11.48% 11.96%;
+  --sidebar: var(--card);
+  --sidebar-background: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--secondary);
+  --sidebar-accent-foreground: var(--secondary-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --available: var(--success);
+  --available-foreground: var(--success);
+  --available-background: var(--success-background);
+  --available-border: var(--success-border);
+  --on-leave: var(--info);
+  --on-leave-foreground: var(--info);
+  --on-leave-background: var(--info-background);
+  --on-leave-border: var(--info-border);
+  --pending: var(--warning);
+  --pending-foreground: var(--warning);
+  --pending-background: var(--warning-background);
+  --pending-border: var(--warning-border);
+  --approved: var(--success);
+  --approved-foreground: var(--success);
+  --approved-background: var(--success-background);
+  --approved-border: var(--success-border);
+  --rejected: var(--error);
+  --rejected-foreground: var(--error);
+  --rejected-background: var(--error-background);
+  --rejected-border: var(--error-border);
+  --cancelled: var(--neutral);
+  --cancelled-foreground: var(--neutral);
+  --cancelled-background: var(--neutral-background);
+  --cancelled-border: var(--neutral-border);
+  --staffing-conflict: var(--warning);
+  --staffing-conflict-foreground: var(--warning);
+  --staffing-conflict-background: var(--warning-background);
+  --staffing-conflict-border: var(--warning-border);
+  --staffing-critical: var(--error);
+  --staffing-critical-foreground: var(--error);
+  --staffing-critical-background: var(--error-background);
+  --staffing-critical-border: var(--error-border);
+  --success-foreground: var(--success);
+  --warning-foreground: var(--warning);
+  --error-foreground: var(--error);
+  --info-foreground: var(--info);
+  --neutral-foreground: var(--neutral);
+}
+.dark {
+  --background: 111.43 12.73% 10.78%;
+  --foreground: 66.67 24.32% 92.75%;
+  --card: 103.64 14.29% 15.10%;
+  --card-foreground: 66.67 24.32% 92.75%;
+  --popover: 101.54 13.98% 18.24%;
+  --popover-foreground: 66.67 24.32% 92.75%;
+  --primary: 78.62 35.80% 84.12%;
+  --primary-foreground: 100.00 18.99% 15.49%;
+  --secondary: 95.45 19.30% 22.35%;
+  --secondary-foreground: 80.00 33.33% 89.41%;
+  --muted: 101.54 13.98% 18.24%;
+  --muted-foreground: 88.24 10.69% 68.82%;
+  --accent: 95.45 19.30% 22.35%;
+  --accent-foreground: 77.14 33.33% 91.76%;
+  --destructive: 15.41 50.68% 71.37%;
+  --destructive-foreground: 15.56 36.99% 14.31%;
+  --border: 96.67 13.43% 26.27%;
+  --input: 92.31 10.24% 49.80%;
+  --ring: 83.79 33.72% 66.27%;
+  --surface-elevated: 101.54 13.98% 18.24%;
+  --surface-subtle: 102.00 14.71% 13.33%;
+  --surface-inverse: 78.62 35.80% 84.12%;
+  --surface-inverse-foreground: 100.00 18.99% 15.49%;
+  --botanical: 87.86 31.46% 65.10%;
+  --success: 88.75 36.92% 74.51%;
+  --success-background: 100.80 25.25% 19.41%;
+  --success-border: 97.67 25.15% 33.53%;
+  --warning: 38.78 64.06% 74.90%;
+  --warning-background: 40.00 34.74% 18.63%;
+  --warning-border: 37.89 32.20% 34.71%;
+  --error: 13.91 65.71% 79.41%;
+  --error-background: 14.00 28.30% 20.78%;
+  --error-border: 14.00 28.85% 40.78%;
+  --info: 190.50 35.09% 77.65%;
+  --info-background: 192.86 26.92% 20.39%;
+  --info-border: 192.86 21.87% 37.65%;
+  --neutral: 88.00 12.40% 76.27%;
+  --neutral-background: 96.92 13.13% 19.41%;
+  --neutral-border: 91.43 12.00% 34.31%;
+  --chart-1: 87.86 31.46% 65.10%;
+  --chart-2: 78.62 35.80% 84.12%;
+  --chart-3: 92.00 18.99% 46.47%;
+  --chart-4: 36.98 48.86% 65.49%;
+  --chart-5: 16.63 50.30% 67.65%;
+  --overlay: 110.00 30.00% 3.92%;
+  --sidebar: var(--card);
+  --sidebar-background: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--secondary);
+  --sidebar-accent-foreground: var(--secondary-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --available: var(--success);
+  --available-foreground: var(--success);
+  --available-background: var(--success-background);
+  --available-border: var(--success-border);
+  --on-leave: var(--info);
+  --on-leave-foreground: var(--info);
+  --on-leave-background: var(--info-background);
+  --on-leave-border: var(--info-border);
+  --pending: var(--warning);
+  --pending-foreground: var(--warning);
+  --pending-background: var(--warning-background);
+  --pending-border: var(--warning-border);
+  --approved: var(--success);
+  --approved-foreground: var(--success);
+  --approved-background: var(--success-background);
+  --approved-border: var(--success-border);
+  --rejected: var(--error);
+  --rejected-foreground: var(--error);
+  --rejected-background: var(--error-background);
+  --rejected-border: var(--error-border);
+  --cancelled: var(--neutral);
+  --cancelled-foreground: var(--neutral);
+  --cancelled-background: var(--neutral-background);
+  --cancelled-border: var(--neutral-border);
+  --staffing-conflict: var(--warning);
+  --staffing-conflict-foreground: var(--warning);
+  --staffing-conflict-background: var(--warning-background);
+  --staffing-conflict-border: var(--warning-border);
+  --staffing-critical: var(--error);
+  --staffing-critical-foreground: var(--error);
+  --staffing-critical-background: var(--error-background);
+  --staffing-critical-border: var(--error-border);
+  --success-foreground: var(--success);
+  --warning-foreground: var(--warning);
+  --error-foreground: var(--error);
+  --info-foreground: var(--info);
+  --neutral-foreground: var(--neutral);
 }
 
+  :root {
+    color-scheme: light;
+    --radius: .75rem;
+    --radius-control-small: .5rem;
+    --radius-control: .75rem;
+    --radius-menu: 1rem;
+    --radius-card: 1.375rem;
+    --radius-panel: 1.5rem;
+    --radius-floating: 1.625rem;
+    --elevation-flat: 0 1px 2px hsl(var(--overlay) / .03);
+    --elevation-subtle: 0 2px 8px hsl(var(--overlay) / .035);
+    --elevation-card: 0 6px 22px hsl(var(--overlay) / .055);
+    --elevation-floating: 0 12px 38px hsl(var(--overlay) / .12);
+    --elevation-dialog: 0 24px 64px hsl(var(--overlay) / .2);
+  }
+  .dark { color-scheme: dark; }
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground font-sans antialiased; line-height: 1.5; }
+  button { @apply select-none cursor-pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
+  ::selection { background: hsl(var(--secondary)); color: hsl(var(--secondary-foreground)); }
+}
 @utility ficjc {
   @apply flex items-center justify-center;
 }
@@ -118,109 +365,19 @@
   @apply flex flex-row items-center justify-start;
 }
 
-@layer utilities {
-  body {
-    font-family: Arial, Helvetica, sans-serif;
-  }
-}
-
-@layer base {
-  :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
-    --primary: 216 16% 6%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 216 16% 6%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 216 16% 6%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 240 10% 3.9%;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
-    --radius: 0.5rem;
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-primary: 216 16% 6%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 216 16% 6%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
-  }
-  .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 216 16% 6%;
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 240 3.7% 15.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 240 4.9% 83.9%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
-    --sidebar-background: 216 16% 6%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 224.3 76.3% 48%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
-  }
-}
-
-@layer base {
-  * {
-    @apply border-border;
-  }
-  body {
-    @apply bg-background text-foreground;
-  }
-}
 
 @layer components {
-  h1 {
-    @apply text-xl font-bold tracking-tight lg:text-2xl;
-  }
-
-  h2 {
-    @apply text-xl font-bold tracking-tight lg:text-2xl;
-  }
-
-  h3 {
-    @apply text-base font-bold tracking-tight lg:text-lg;
-  }
-  h4 {
-    @apply text-sm font-bold tracking-tight lg:text-base;
-  }
-  button {
-    @apply select-none cursor-pointer;
-  }
+  h1 { @apply text-3xl font-medium tracking-tight; }
+  h2 { @apply text-xl font-semibold tracking-tight; }
+  h3 { @apply text-lg font-semibold tracking-tight; }
+  h4 { @apply text-base font-semibold; }
+  .type-display { font-size: clamp(2.5rem, 5vw, 3.5rem); line-height: 1.05; letter-spacing: -.055em; font-weight: 500; }
+  .type-page { @apply text-3xl font-medium tracking-tight sm:text-4xl; line-height: 1.15; }
+  .type-section { @apply text-xl font-semibold tracking-tight; }
+  .type-metric { @apply text-5xl font-medium tracking-tight tabular-nums; line-height: 1.05; }
+  .type-eyebrow { @apply text-xs font-semibold uppercase tracking-widest text-muted-foreground; }
+  .type-caption { @apply text-xs leading-relaxed text-muted-foreground; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }

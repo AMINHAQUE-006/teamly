@@ -1,12 +1,18 @@
 import * as React from "react"
+import { cva } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
-const Card = React.forwardRef(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn("rounded-xl border bg-card text-card-foreground shadow-sm", className)}
-    {...props} />
+const cardVariants = cva("rounded-xl border text-card-foreground", {
+  variants: { variant: {
+    default: "bg-card shadow-sm", subtle: "bg-surface-subtle shadow-none",
+    elevated: "bg-surface-elevated shadow-md", accent: "bg-accent text-accent-foreground border-transparent",
+    inverse: "bg-surface-inverse text-surface-inverse-foreground border-transparent [&_[data-slot=card-description]]:text-inherit",
+    interactive: "bg-card shadow-sm transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring",
+  } }, defaultVariants: { variant: "default" },
+})
+const Card = React.forwardRef(({ className, variant, ...props }, ref) => (
+  <div ref={ref} className={cn(cardVariants({ variant }), className)} {...props} />
 ))
 Card.displayName = "Card"
 
@@ -29,7 +35,7 @@ CardTitle.displayName = "CardTitle"
 const CardDescription = React.forwardRef(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("text-sm text-muted-foreground", className)}
+    data-slot="card-description" className={cn("text-sm leading-relaxed text-muted-foreground", className)}
     {...props} />
 ))
 CardDescription.displayName = "CardDescription"
@@ -47,4 +53,4 @@ const CardFooter = React.forwardRef(({ className, ...props }, ref) => (
 ))
 CardFooter.displayName = "CardFooter"
 
-export { Card, CardHeader, CardFooter, CardTitle, CardDescription, CardContent }
+export { cardVariants, Card, CardHeader, CardFooter, CardTitle, CardDescription, CardContent }
