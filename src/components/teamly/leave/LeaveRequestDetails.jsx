@@ -104,7 +104,7 @@ export default function LeaveRequestDetails({ requestId, onClose }) {
                   {request.processedBy && (
                     <p>
                       Decision: {request.status} | Reviewer:{" "}
-                      {request.approvedBy ||
+                      {request.decisions?.at(-1)?.actorName || request.approvedBy ||
                         request.rejectedBy ||
                         request.processedBy}{" "}
                       |{" "}

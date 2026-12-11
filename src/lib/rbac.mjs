@@ -51,7 +51,11 @@ export function requirePermission(actor, permission) {
 }
 export function canReviewLeave(actor, requester) {
   return (
-    !!requester && !!ROLES[requester.role] && !!actor?.uid && !!(requester.uid || requester.id) && !!actor.organizationId &&
+    !!requester &&
+    Object.hasOwn(ROLES, requester.role) &&
+    !!actor?.uid &&
+    !!(requester.uid || requester.id) &&
+    !!actor.organizationId &&
     hasPermission(actor, "leave.review") &&
     requester.active !== false &&
     actor.uid !== (requester.uid || requester.id) &&
@@ -60,10 +64,14 @@ export function canReviewLeave(actor, requester) {
   );
 }
 export const canManageUser = (actor, target) =>
-  !!target && !!actor?.organizationId && hasPermission(actor, "employees.modify") &&
+  !!target &&
+  !!actor?.organizationId &&
+  hasPermission(actor, "employees.modify") &&
   actor.organizationId === target.organizationId;
 export const canManageBalance = (actor, target) =>
-  !!target && !!actor?.organizationId && hasPermission(actor, "balances.manage") &&
+  !!target &&
+  !!actor?.organizationId &&
+  hasPermission(actor, "balances.manage") &&
   actor.organizationId === target.organizationId &&
   (actor.role === "admin" ||
     (target.role === "employee" && actor.uid !== target.uid));

@@ -6,8 +6,16 @@ import {
 nextEnv.loadEnvConfig(process.cwd());
 import assert from "node:assert/strict";
 import { changeOwnPassword } from "../src/lib/change-password.mjs";
-import { initializeApp as initializeClient, deleteApp as deleteClient } from "firebase/app";
-import { getAuth as clientAuth, connectAuthEmulator, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import {
+  initializeApp as initializeClient,
+  deleteApp as deleteClient,
+} from "firebase/app";
+import {
+  getAuth as clientAuth,
+  connectAuthEmulator,
+  signInWithEmailAndPassword,
+  signOut,
+} from "firebase/auth";
 import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -137,14 +145,16 @@ try {
   assert.equal(dept.status, 201);
   const initialPassword = `Aa1!${randomBytes(20).toString("hex")}`;
   const first = await call("employees", admin, "POST", {
-    password: initialPassword, confirmPassword: initialPassword,
+    password: initialPassword,
+    confirmPassword: initialPassword,
     name: "First Example",
     email: `first.${runId}@example.invalid`,
     departmentId: dept.data.id,
   });
   assert.equal(first.status, 201);
   const second = await call("employees", admin, "POST", {
-    password: initialPassword, confirmPassword: initialPassword,
+    password: initialPassword,
+    confirmPassword: initialPassword,
     name: "Second Example",
     email: `second.${runId}@example.invalid`,
     departmentId: dept.data.id,
@@ -152,25 +162,90 @@ try {
   assert.equal(second.status, 201);
   const firstUser = await auth.getUser(first.data.id),
     secondUser = await auth.getUser(second.data.id);
-  const client = initializeClient({ apiKey: "demo-key", projectId: "demo-teamly", authDomain: "demo-teamly.firebaseapp.com" }, `test-${runId}`);
-  const firebase = clientAuth(client); connectAuthEmulator(firebase, "http://127.0.0.1:9099", { disableWarnings: true });
+  const client = initializeClient(
+    {
+      apiKey: "demo-key",
+      projectId: "demo-teamly",
+      authDomain: "demo-teamly.firebaseapp.com",
+    },
+    `test-${runId}`,
+  );
+  const firebase = clientAuth(client);
+  connectAuthEmulator(firebase, "http://127.0.0.1:9099", {
+    disableWarnings: true,
+  });
   try {
-    const signedIn = await signInWithEmailAndPassword(firebase, firstUser.email, initialPassword);
+    const signedIn = await signInWithEmailAndPassword(
+      firebase,
+      firstUser.email,
+      initialPassword,
+    );
     assert.equal(signedIn.user.uid, firstUser.uid);
     const nextPassword = `Bb2!${randomBytes(20).toString("hex")}`;
-    await assert.rejects(changeOwnPassword(signedIn.user, { currentPassword: "Wrong-Password-1!", newPassword: nextPassword, confirmPassword: nextPassword }));
-    await changeOwnPassword(signedIn.user, { currentPassword: initialPassword, newPassword: nextPassword, confirmPassword: nextPassword });
+    await assert.rejects(
+      changeOwnPassword(signedIn.user, {
+        currentPassword: "Wrong-Password-1!",
+        newPassword: nextPassword,
+        confirmPassword: nextPassword,
+      }),
+    );
+    await changeOwnPassword(signedIn.user, {
+      currentPassword: initialPassword,
+      newPassword: nextPassword,
+      confirmPassword: nextPassword,
+    });
     await signOut(firebase);
-    await assert.rejects(signInWithEmailAndPassword(firebase, firstUser.email, initialPassword));
+    await assert.rejects(
+      signInWithEmailAndPassword(firebase, firstUser.email, initialPassword),
+    );
     await signInWithEmailAndPassword(firebase, firstUser.email, nextPassword);
-    assert.equal(first.data.password, undefined); assert.equal(first.data.confirmPassword, undefined);
-    const stored = (await org.collection("employees").doc(firstUser.uid).get()).data();
-    assert.equal(stored.password, undefined); assert.equal(stored.confirmPassword, undefined);
-    assert.equal((await call("employees", admin, "POST", { name: "Duplicate", email: firstUser.email, password: initialPassword, confirmPassword: initialPassword })).status, 409);
-    assert.equal((await call("employees", admin, "POST", { name: "Weak", email: `weak.${runId}@example.invalid`, password: "short", confirmPassword: "short" })).status, 400);
-    assert.equal((await call("employees", admin, "POST", { name: "Mismatch", email: `mismatch.${runId}@example.invalid`, password: initialPassword, confirmPassword: "other" })).status, 400);
-    check("assigned initial password logs in immediately; reauthentication protects password changes; old password stops working; credentials never enter MongoDB or REST responses");
-  } finally { await signOut(firebase); await deleteClient(client); }
+    assert.equal(first.data.password, undefined);
+    assert.equal(first.data.confirmPassword, undefined);
+    const stored = (
+      await org.collection("employees").doc(firstUser.uid).get()
+    ).data();
+    assert.equal(stored.password, undefined);
+    assert.equal(stored.confirmPassword, undefined);
+    assert.equal(
+      (
+        await call("employees", admin, "POST", {
+          name: "Duplicate",
+          email: firstUser.email,
+          password: initialPassword,
+          confirmPassword: initialPassword,
+        })
+      ).status,
+      409,
+    );
+    assert.equal(
+      (
+        await call("employees", admin, "POST", {
+          name: "Weak",
+          email: `weak.${runId}@example.invalid`,
+          password: "short",
+          confirmPassword: "short",
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await call("employees", admin, "POST", {
+          name: "Mismatch",
+          email: `mismatch.${runId}@example.invalid`,
+          password: initialPassword,
+          confirmPassword: "other",
+        })
+      ).status,
+      400,
+    );
+    check(
+      "assigned initial password logs in immediately; reauthentication protects password changes; old password stops working; credentials never enter MongoDB or REST responses",
+    );
+  } finally {
+    await signOut(firebase);
+    await deleteClient(client);
+  }
   let token = await tokenFor(firstUser);
   const otherToken = await tokenFor(secondUser);
   assert.equal((await call("employees", token)).status, 403);
@@ -284,61 +359,258 @@ try {
   );
   assert.equal(await balance(), 18);
   check("unpaid rejection does not inflate paid balances");
-  const managerResponse = await call("employees", admin, "POST", { name: "Operational Manager", email: `manager.${runId}@example.invalid`, role: "manager", departmentId: dept.data.id, password: initialPassword, confirmPassword: initialPassword });
+  const managerResponse = await call("employees", admin, "POST", {
+    name: "Operational Manager",
+    email: `manager.${runId}@example.invalid`,
+    role: "manager",
+    departmentId: dept.data.id,
+    password: initialPassword,
+    confirmPassword: initialPassword,
+  });
   assert.equal(managerResponse.status, 201);
-  const managerUser = await auth.getUser(managerResponse.data.id), managerToken = await tokenFor(managerUser);
-  const peerResponse = await call("employees", admin, "POST", { name: "Peer Manager", email: `peer.${runId}@example.invalid`, role: "manager", password: initialPassword, confirmPassword: initialPassword });
-  const peerUser = await auth.getUser(peerResponse.data.id), peerToken = await tokenFor(peerUser);
-  for (const [path, method, body] of [["settings", "PATCH", {}], ["employees", "POST", {}], [`employees/${managerUser.uid}`, "PATCH", { role: "admin" }], [`employees/${primary.uid}`, "DELETE"], ["audit-logs", "GET"]]) assert.equal((await call(path, managerToken, method, body)).status, 403);
+  const managerUser = await auth.getUser(managerResponse.data.id),
+    managerToken = await tokenFor(managerUser);
+  const peerResponse = await call("employees", admin, "POST", {
+    name: "Peer Manager",
+    email: `peer.${runId}@example.invalid`,
+    role: "manager",
+    password: initialPassword,
+    confirmPassword: initialPassword,
+  });
+  const peerUser = await auth.getUser(peerResponse.data.id),
+    peerToken = await tokenFor(peerUser);
+  for (const [path, method, body] of [
+    ["settings", "PATCH", {}],
+    ["employees", "POST", {}],
+    [`employees/${managerUser.uid}`, "PATCH", { role: "admin" }],
+    [`employees/${primary.uid}`, "DELETE"],
+    ["audit-logs", "GET"],
+  ])
+    assert.equal((await call(path, managerToken, method, body)).status, 403);
   assert.equal((await call("employees", managerToken)).status, 200);
-  assert.equal((await call("departments", managerToken, "POST", { name: "Operational", minimumStaffing: 1 })).status, 201);
-  await call("leave/balances", admin, "POST", { employeeId: managerUser.uid, year });
-  assert.equal((await call("leave/balances", managerToken, "POST", { employeeId: managerUser.uid, year })).status, 403);
-  assert.equal((await call("leave/balances", managerToken, "POST", { employeeId: primary.uid, year })).status, 403);
-  const employeePending = await call("leave/requests", token, "POST", { ...values, leaveTypeCode: "LWP" });
-  assert.equal((await call(`leave/requests/${employeePending.data.id}/approve`, managerToken, "POST", {})).status, 200);
-  const managerPending = await call("leave/requests", managerToken, "POST", { ...values, leaveTypeCode: "LWP" });
+  assert.equal(
+    (
+      await call("departments", managerToken, "POST", {
+        name: "Operational",
+        minimumStaffing: 1,
+      })
+    ).status,
+    201,
+  );
+  await call("leave/balances", admin, "POST", {
+    employeeId: managerUser.uid,
+    year,
+  });
+  assert.equal(
+    (
+      await call("leave/balances", managerToken, "POST", {
+        employeeId: managerUser.uid,
+        year,
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await call("leave/balances", managerToken, "POST", {
+        employeeId: primary.uid,
+        year,
+      })
+    ).status,
+    403,
+  );
+  const employeePending = await call("leave/requests", token, "POST", {
+    ...values,
+    leaveTypeCode: "LWP",
+  });
+  assert.equal(
+    (
+      await call(
+        `leave/requests/${employeePending.data.id}/approve`,
+        managerToken,
+        "POST",
+        {},
+      )
+    ).status,
+    200,
+  );
+  const managerPending = await call("leave/requests", managerToken, "POST", {
+    ...values,
+    leaveTypeCode: "LWP",
+  });
   for (const reviewer of [managerToken, peerToken]) {
-    assert.equal((await call(`leave/requests/${managerPending.data.id}/approve`, reviewer, "POST", {})).status, 403);
+    assert.equal(
+      (
+        await call(
+          `leave/requests/${managerPending.data.id}/approve`,
+          reviewer,
+          "POST",
+          {},
+        )
+      ).status,
+      403,
+    );
     if (reviewer === peerToken) {
-      assert.equal((await call(`leave/requests/${managerPending.data.id}`, reviewer)).status, 403);
-      assert.equal((await call(`availability?from=${date}&to=${date}&requestId=${managerPending.data.id}`, reviewer)).status, 403);
-      assert.equal((await call(`files?requestId=${managerPending.data.id}`, reviewer)).status, 403);
+      assert.equal(
+        (await call(`leave/requests/${managerPending.data.id}`, reviewer))
+          .status,
+        403,
+      );
+      assert.equal(
+        (
+          await call(
+            `availability?from=${date}&to=${date}&requestId=${managerPending.data.id}`,
+            reviewer,
+          )
+        ).status,
+        403,
+      );
+      assert.equal(
+        (await call(`files?requestId=${managerPending.data.id}`, reviewer))
+          .status,
+        403,
+      );
     }
-    const queue = await call(`leave/requests?employeeId=${managerUser.uid}`, reviewer);
+    const queue = await call(
+      `leave/requests?employeeId=${managerUser.uid}`,
+      reviewer,
+    );
     assert.equal(queue.data.totalCount, 0);
   }
-  assert.equal((await call(`leave/requests/${managerPending.data.id}/approve`, admin, "POST", {})).status, 200);
-  const adminPending = await call("leave/requests", admin, "POST", { ...values, leaveTypeCode: "LWP" });
-  assert.equal((await call(`leave/requests/${adminPending.data.id}/approve`, admin, "POST", {})).status, 403);
-  assert.equal((await call(`leave/requests/${adminPending.data.id}/approve`, managerToken, "POST", {})).status, 403);
-  const attachment = new FormData(); attachment.set("purpose", "attachments"); attachment.set("requestId", managerPending.data.id); attachment.set("file", new File(["%PDF-1.4\nprivate\n%%EOF\n"], "private.pdf", { type: "application/pdf" }));
-  const attached = await call("files", managerToken, "POST", attachment); assert.equal(attached.status, 201);
+  assert.equal(
+    (
+      await call(
+        `leave/requests/${managerPending.data.id}/approve`,
+        admin,
+        "POST",
+        {},
+      )
+    ).status,
+    200,
+  );
+  const adminPending = await call("leave/requests", admin, "POST", {
+    ...values,
+    leaveTypeCode: "LWP",
+  });
+  assert.equal(
+    (
+      await call(
+        `leave/requests/${adminPending.data.id}/approve`,
+        admin,
+        "POST",
+        {},
+      )
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await call(
+        `leave/requests/${adminPending.data.id}/approve`,
+        managerToken,
+        "POST",
+        {},
+      )
+    ).status,
+    403,
+  );
+  const attachment = new FormData();
+  attachment.set("purpose", "attachments");
+  attachment.set("requestId", managerPending.data.id);
+  attachment.set(
+    "file",
+    new File(["%PDF-1.4\nprivate\n%%EOF\n"], "private.pdf", {
+      type: "application/pdf",
+    }),
+  );
+  const attached = await call("files", managerToken, "POST", attachment);
+  assert.equal(attached.status, 201);
   testGridfsIds.add(attached.data.gridfsId);
-  assert.equal((await call(`files/${attached.data.id}?metadata=true`, peerToken)).status, 403);
-  assert.equal((await call(`files/${attached.data.id}?metadata=true`, admin)).status, 200);
-  const shifted = (offset) => new Date(Date.parse(date + "T00:00:00Z") + offset * 86400000).toISOString().slice(0, 10);
-  const holidayValues = { name: "Emulator company holiday", date: shifted(7), category: "company" };
-  assert.equal((await call("holidays", token, "POST", holidayValues)).status, 403);
-  const holiday = await call("holidays", managerToken, "POST", holidayValues); assert.equal(holiday.status, 201);
-  const preview = await call("leave/preview", token, "POST", { leaveTypeCode: "PL", leaveStartDate: shifted(6), leaveEndDate: shifted(8) });
+  assert.equal(
+    (await call(`files/${attached.data.id}?metadata=true`, peerToken)).status,
+    403,
+  );
+  assert.equal(
+    (await call(`files/${attached.data.id}?metadata=true`, admin)).status,
+    200,
+  );
+  const shifted = (offset) =>
+    new Date(Date.parse(date + "T00:00:00Z") + offset * 86400000)
+      .toISOString()
+      .slice(0, 10);
+  const holidayValues = {
+    name: "Emulator company holiday",
+    date: shifted(7),
+    category: "company",
+  };
+  assert.equal(
+    (await call("holidays", token, "POST", holidayValues)).status,
+    403,
+  );
+  const holiday = await call("holidays", managerToken, "POST", holidayValues);
+  assert.equal(holiday.status, 201);
+  const preview = await call("leave/preview", token, "POST", {
+    leaveTypeCode: "PL",
+    leaveStartDate: shifted(6),
+    leaveEndDate: shifted(8),
+  });
   assert.equal(preview.data.days, 2);
-  assert.equal((await call("leave/requests", token, "POST", { ...values, leaveStartDate: shifted(7), leaveEndDate: shifted(7) })).status, 400);
-  const holidayLeave = await call("leave/requests", token, "POST", { ...values, leaveStartDate: shifted(6), leaveEndDate: shifted(8) }); assert.equal(holidayLeave.status, 201); assert.equal(holidayLeave.data.days, 2);
-  const changedHoliday = await call(`holidays/${holiday.data.id}`, managerToken, "PATCH", { name: "Updated company holiday" }); assert.equal(changedHoliday.status, 200); assert.ok(changedHoliday.data.impactCount > 0);
-  assert.deepEqual((await call(`leave/requests/${holidayLeave.data.id}`, token)).data.chargedDates, holidayLeave.data.chargedDates);
-  assert.equal((await call(`holidays/${holiday.data.id}`, token, "DELETE")).status, 403);
-  assert.equal((await call(`holidays/${holiday.data.id}`, managerToken, "DELETE")).status, 200);
+  assert.equal(
+    (
+      await call("leave/requests", token, "POST", {
+        ...values,
+        leaveStartDate: shifted(7),
+        leaveEndDate: shifted(7),
+      })
+    ).status,
+    400,
+  );
+  const holidayLeave = await call("leave/requests", token, "POST", {
+    ...values,
+    leaveStartDate: shifted(6),
+    leaveEndDate: shifted(8),
+  });
+  assert.equal(holidayLeave.status, 201);
+  assert.equal(holidayLeave.data.days, 2);
+  const changedHoliday = await call(
+    `holidays/${holiday.data.id}`,
+    managerToken,
+    "PATCH",
+    { name: "Updated company holiday" },
+  );
+  assert.equal(changedHoliday.status, 200);
+  assert.ok(changedHoliday.data.impactCount > 0);
+  assert.deepEqual(
+    (await call(`leave/requests/${holidayLeave.data.id}`, token)).data
+      .chargedDates,
+    holidayLeave.data.chargedDates,
+  );
+  assert.equal(
+    (await call(`holidays/${holiday.data.id}`, token, "DELETE")).status,
+    403,
+  );
+  assert.equal(
+    (await call(`holidays/${holiday.data.id}`, managerToken, "DELETE")).status,
+    200,
+  );
   assert.equal((await call("audit-logs", token)).status, 403);
   assert.equal((await call("audit-logs", admin)).status, 200);
-  check("three-role REST hierarchy, privileged operations, attachments, holiday preview and immutable leave snapshots enforce server authorization");
+  check(
+    "three-role REST hierarchy, privileged operations, attachments, holiday preview and immutable leave snapshots enforce server authorization",
+  );
   const outsider = await auth.createUser({
     email: `outside.${runId}@example.invalid`,
   });
   await db
     .collection("organizations")
     .doc(`outside-${runId}`)
-    .set({ product: "Teamly", name: "Outside", primaryAdminUid: outsider.uid, timeZone: "UTC", workingDays: [1, 2, 3, 4, 5] });
+    .set({
+      product: "Teamly",
+      name: "Outside",
+      primaryAdminUid: outsider.uid,
+      timeZone: "UTC",
+      workingDays: [1, 2, 3, 4, 5],
+    });
   await db
     .collection("users")
     .doc(outsider.uid)
@@ -348,7 +620,13 @@ try {
     .doc(`outside-${runId}`)
     .collection("employees")
     .doc(outsider.uid)
-    .set({ uid: outsider.uid, email: outsider.email, active: true, role: "admin", name: "Outside" });
+    .set({
+      uid: outsider.uid,
+      email: outsider.email,
+      active: true,
+      role: "admin",
+      name: "Outside",
+    });
   const outsideToken = await tokenFor(outsider);
   assert.equal(
     (await call(`leave/requests/${leave.id}`, outsideToken)).status,
@@ -365,11 +643,15 @@ try {
       }),
       "fixture.pdf",
     );
-    assert.equal((await call("files", null, "POST", form)).status,401);
+    assert.equal((await call("files", null, "POST", form)).status, 401);
     const uploaded = await call("files", token, "POST", form);
     assert.equal(uploaded.status, 201);
     testGridfsIds.add(uploaded.data.gridfsId);
-    assert.equal((await call(`files/${uploaded.data.id}?metadata=true`, outsideToken)).status,404);
+    assert.equal(
+      (await call(`files/${uploaded.data.id}?metadata=true`, outsideToken))
+        .status,
+      404,
+    );
     assert.equal(
       (await call(`files/${uploaded.data.id}?metadata=true`, otherToken))
         .status,

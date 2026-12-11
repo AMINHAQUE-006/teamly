@@ -77,7 +77,11 @@ export async function queryHolidays(actor, params) {
       "VALIDATION_ERROR",
       "Invalid category.",
     );
-    filter.category = params.get("category");
+    if (params.get("category") === "company")
+      filter.$and = [
+        { $or: [{ category: "company" }, { category: { $exists: false } }] },
+      ];
+    else filter.category = params.get("category");
   }
   if (params.get("search")) {
     assert(
@@ -108,6 +112,7 @@ export async function queryHolidays(actor, params) {
       "Only your department holidays are accessible.",
     );
     filter.$and = [
+      ...(filter.$and || []),
       {
         $or: [
           { scope: "organization" },

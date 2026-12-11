@@ -143,7 +143,13 @@ export async function dashboard(actor) {
       }),
     ),
     getAvailability(actor, new URLSearchParams({ from: today })),
-    holidaysInRange(actor, today, new Date(Date.parse(today + "T00:00:00Z") + 366 * 86400000).toISOString().slice(0, 10)),
+    holidaysInRange(
+      actor,
+      today,
+      new Date(Date.parse(today + "T00:00:00Z") + 366 * 86400000)
+        .toISOString()
+        .slice(0, 10),
+    ),
     list(
       actor.org
         .collection("leaveBalances")
