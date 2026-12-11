@@ -68,6 +68,9 @@ test("higher rank, same organization, active accounts and distinct users are all
     [{ ...manager, active: false }, employee],
   ])
     assert.equal(canReviewLeave(actor, requester), false);
+  assert.equal(canReviewLeave({ uid: "m", role: "manager" }, { uid: "e", role: "employee" }), false);
+  assert.equal(canReviewLeave(manager, { ...employee, role: "unknown" }), false);
+  assert.equal(canManageBalance(manager, undefined), false);
   assert.equal(canManageBalance(manager, manager), false);
   assert.equal(canManageBalance(manager, admin), false);
   assert.ok(canManageBalance(manager, employee));

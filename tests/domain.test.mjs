@@ -12,8 +12,8 @@ import {
   transition,
 } from "../src/lib/domain.mjs";
 import { validateProject } from "../src/firebase/admin-config.mjs";
-const employee = { uid: "u1", role: "employee" },
-  admin = { uid: "admin", role: "admin" };
+const employee = { uid: "u1", role: "employee", organizationId: "a" },
+  admin = { uid: "admin", role: "admin", organizationId: "a" };
 const request = {
   employeeId: "u1",
   status: "PENDING",
