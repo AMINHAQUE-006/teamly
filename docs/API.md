@@ -64,7 +64,7 @@ Additional endpoints:
 | Method | Route | Contract |
 | --- | --- | --- |
 | POST | `/leave/preview` | All roles; `{leaveTypeCode,leaveStartDate,leaveEndDate}`. Returns calendarDays, nonWorkingDates, applicableHolidays, chargedDates, days, paid, availableBalance, remainingBalance. No reservation. |
-| GET | `/holidays` | Authenticated; own applicable scopes for Employee, all scopes for operational managers. `year`, `month` (requires year), `from`, `to`, `search`, `departmentId`, `category`, `active`, `page`, `limit`. Paginated envelope. |
+| GET | `/holidays` | Authenticated; own applicable scopes for Employee, all scopes for operational managers. `year`, `month` (requires year), `from`, `to`, `search`, `departmentId`, `category`, `active`, `mine=true` (personal applicability for any role), `page`, `limit`. Paginated envelope. |
 | POST | `/holidays` | Super Admin / Manager; name, date, description, category (`public`, `company`, `optional`), scope (`organization`, `departments`, `calendar`), departmentIds, calendarId, active. Returns holiday and impact warning. |
 | GET | `/holidays/:id` | Authenticated; same scope restrictions. |
 | PATCH | `/holidays/:id` | Super Admin / Manager; partial holiday fields, validated after merge. |

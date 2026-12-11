@@ -91,7 +91,8 @@ export async function queryHolidays(actor, params) {
       $options: "i",
     };
   }
-  const manager = hasPermission(actor, "holidays.manage") && params.get("mine") !== "true";
+  const manager =
+    hasPermission(actor, "holidays.manage") && params.get("mine") !== "true";
   if (!manager)
     filter.$or = [
       { scope: "organization" },
@@ -200,10 +201,33 @@ export async function saveHoliday(actor, holidayId, values, remove = false) {
         "Select an active calendar.",
       );
     next.scopeKey = `${next.scope || "organization"}:${next.departmentIds.join(",")}:${next.calendarId || ""}`;
-    const duplicateScope = next.scope === "departments" ? { scope: "departments", departmentIds: { $in: next.departmentIds } } :
-      next.scope === "calendar" ? { calendarId: next.calendarId } : { $or: [{ scope: "organization" }, { scope: { $exists: false }, calendarId: null }] };
-    const duplicates = await tx.get(actor.org.collection("holidays").matching({ date: next.date, recordId: { $ne: ref.id }, ...duplicateScope }).limit(1));
-    assert(duplicates.empty, 409, "CONFLICT", "A holiday already exists for this date and applicable scope. Edit or restore the existing holiday.");
+    const duplicateScope =
+      next.scope === "departments"
+        ? { scope: "departments", departmentIds: { $in: next.departmentIds } }
+        : next.scope === "calendar"
+          ? { calendarId: next.calendarId }
+          : {
+              $or: [
+                { scope: "organization" },
+                { scope: { $exists: false }, calendarId: null },
+              ],
+            };
+    const duplicates = await tx.get(
+      actor.org
+        .collection("holidays")
+        .matching({
+          date: next.date,
+          recordId: { $ne: ref.id },
+          ...duplicateScope,
+        })
+        .limit(1),
+    );
+    assert(
+      duplicates.empty,
+      409,
+      "CONFLICT",
+      "A holiday already exists for this date and applicable scope. Edit or restore the existing holiday.",
+    );
     // Count potential historical impact without modifying charge snapshots or balances.
     const dates = [...new Set([next.date, old.data()?.date].filter(Boolean))];
     impactCount = await actor.db.models.leaveRequests

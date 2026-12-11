@@ -287,5 +287,23 @@ export function LeaveTypes() {
 function AuditLogs() {
   const [page, setPage] = useState(1);
   const query = useResource("audit-logs", { page });
-  return <Panel title="Audit logs"><State query={query}><ul className="divide-y">{query.data?.items.map((e) => <li key={e.id} className="py-3 text-sm">{e.createdAt} | {e.actorId} | {e.action} | {e.resource}/{e.resourceId}<p className="text-muted-foreground">Changed fields: {Array.isArray(e.changes) ? e.changes.join(", ") : "Recorded"}</p></li>)}</ul><Pager data={query.data} page={page} setPage={setPage} /></State></Panel>;
+  return (
+    <Panel title="Audit logs">
+      <State query={query}>
+        <ul className="divide-y">
+          {query.data?.items.map((e) => (
+            <li key={e.id} className="py-3 text-sm">
+              {e.createdAt} | {e.actorId} | {e.action} | {e.resource}/
+              {e.resourceId}
+              <p className="text-muted-foreground">
+                Changed fields:{" "}
+                {Array.isArray(e.changes) ? e.changes.join(", ") : "Recorded"}
+              </p>
+            </li>
+          ))}
+        </ul>
+        <Pager data={query.data} page={page} setPage={setPage} />
+      </State>
+    </Panel>
+  );
 }

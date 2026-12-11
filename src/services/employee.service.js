@@ -3,7 +3,11 @@ import { currentActor } from "./authorization.mjs";
 import { createHash } from "node:crypto";
 import { adminAuth } from "../firebase/server.js";
 import { employeeSchema, employeePatch } from "../lib/validation/schemas.js";
-import { requirePermission, hasPermission, canManageUser } from "../lib/rbac.mjs";
+import {
+  requirePermission,
+  hasPermission,
+  canManageUser,
+} from "../lib/rbac.mjs";
 import { assert } from "../lib/domain.mjs";
 import { get, id, list, now, requireAdmin } from "../lib/api/server.js";
 
@@ -144,7 +148,12 @@ export async function updateEmployee(actor, uid, patch) {
         : null,
     ]);
     assert(snap.exists, 404, "NOT_FOUND", "Employee not found.");
-    assert(canManageUser(trusted, snap.data()), 403, "FORBIDDEN", "You cannot manage this account.");
+    assert(
+      canManageUser(trusted, snap.data()),
+      403,
+      "FORBIDDEN",
+      "You cannot manage this account.",
+    );
     assert(
       !patch.departmentId || dept?.data()?.active,
       409,

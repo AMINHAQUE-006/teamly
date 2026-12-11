@@ -279,8 +279,16 @@ export function createStorageService(getStorage) {
         .doc(requestId)
         .get();
       assert(request.exists, 404, "NOT_FOUND", "Leave request not found.");
+      const requester = (
+        await actor.org
+          .collection("employees")
+          .doc(request.data().employeeId)
+          .get()
+      ).data();
       assert(
-        hasPermission(actor, "employees.modify") || request.data().employeeId === actor.uid,
+        request.data().employeeId === actor.uid ||
+          (hasPermission(actor, "employees.modify") &&
+            canReviewLeave(actor, requester)),
         403,
         "FORBIDDEN",
         "Request belongs to another employee.",
@@ -364,17 +372,41 @@ export function createStorageService(getStorage) {
       throw storageError(error);
     }
   }
+  async function authorizeStoredFile(actor, meta, write = false) {
+    let reviewer = false;
+    const associatedRequest =
+      meta.requestId ||
+      meta.objectPath?.match(/\/leave-requests\/([^/]+)\//)?.[1];
+    if (
+      ["attachments", "medical"].includes(meta.purpose) &&
+      meta.ownerId !== actor.uid
+    ) {
+      const request =
+        associatedRequest &&
+        (
+          await actor.org
+            .collection("leaveRequests")
+            .doc(associatedRequest)
+            .get()
+        ).data();
+      const requester =
+        request &&
+        (
+          await actor.org.collection("employees").doc(request.employeeId).get()
+        ).data();
+      reviewer = canReviewLeave(actor, requester);
+      assert(
+        reviewer,
+        403,
+        "FORBIDDEN",
+        "Attachment is outside your review scope.",
+      );
+    }
+    authorizeFile(actor, meta, write, reviewer);
+  }
   async function getFileMetadata(actor, logicalId) {
     const { meta } = await getRecord(actor, logicalId);
-    let reviewer = false;
-    const associatedRequest = meta.requestId || meta.objectPath?.match(/\/leave-requests\/([^/]+)\//)?.[1];
-    if (["attachments", "medical"].includes(meta.purpose) && meta.ownerId !== actor.uid) {
-      const request = associatedRequest && (await actor.org.collection("leaveRequests").doc(associatedRequest).get()).data();
-      const requester = request && (await actor.org.collection("employees").doc(request.employeeId).get()).data();
-      reviewer = canReviewLeave(actor, requester);
-      assert(reviewer, 403, "FORBIDDEN", "Attachment is outside your review scope.");
-    }
-    authorizeFile(actor, meta, false, reviewer);
+    await authorizeStoredFile(actor, meta);
     assert(
       !meta.state || meta.state === "ready",
       404,
@@ -445,7 +477,7 @@ export function createStorageService(getStorage) {
   }
   async function replaceFile(actor, logicalId, form) {
     const { meta: previous } = await getRecord(actor, logicalId);
-    authorizeFile(actor, previous, true);
+    await authorizeStoredFile(actor, previous, true);
     assert(
       !previous.state || previous.state === "ready",
       409,
@@ -517,7 +549,7 @@ export function createStorageService(getStorage) {
     const meta = await actor.db.runTransaction(async (tx) => {
       const current = await getRecord(actor, logicalId, tx);
       const meta = current.meta;
-      authorizeFile(actor, meta, true);
+      await authorizeStoredFile(actor, meta, true);
       assert(
         meta.state !== "uploading",
         409,

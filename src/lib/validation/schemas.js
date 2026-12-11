@@ -169,9 +169,16 @@ export const leavePreviewSchema = leaveSchema.pick({
   leaveEndDate: true,
 });
 
-export const holidayPatch = z.object({
-  name, date, description: z.string().trim().max(1000),
-  category: z.enum(["public", "company", "optional"]),
-  scope: z.enum(["organization", "departments", "calendar"]),
-  departmentIds: z.array(key).max(100), calendarId: key.nullable(), active: z.boolean(),
-}).partial().strict();
+export const holidayPatch = z
+  .object({
+    name,
+    date,
+    description: z.string().trim().max(1000),
+    category: z.enum(["public", "company", "optional"]),
+    scope: z.enum(["organization", "departments", "calendar"]),
+    departmentIds: z.array(key).max(100),
+    calendarId: key.nullable(),
+    active: z.boolean(),
+  })
+  .partial()
+  .strict();

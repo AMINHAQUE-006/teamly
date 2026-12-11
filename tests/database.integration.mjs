@@ -270,6 +270,22 @@ test("MongoDB foundation integration (isolated replica set, never configured Atl
       assert.equal((await queryLeaveRequests(manager, new URLSearchParams({ search: ".*" }))).totalCount, 0);
       const other = await fixture(); assert.equal((await queryLeaveRequests(other.admin, new URLSearchParams())).totalCount, 0);
     });
+    await t.test("holiday migration is read-only by default, audited and idempotent on apply, and drops only the superseded index", async () => {
+      const f = await fixture();
+      const legacy = f.org.collection("holidays").doc("legacy");
+      await legacy.create({ name: "Legacy holiday", date: "2099-08-01", active: false });
+      await db.models.holidays.collection.createIndex({ organizationId: 1, date: 1, calendarId: 1 }, { unique: true, name: "legacy_holiday_date_calendar" });
+      const before = (await legacy.get()).data();
+      const plan = await migrateHolidays(db.connection, f.orgId);
+      assert.equal(plan.updates, 1); assert.equal(plan.legacyIndex, "legacy_holiday_date_calendar");
+      assert.deepEqual((await legacy.get()).data(), before);
+      await migrateHolidays(db.connection, f.orgId, true);
+      const migrated = (await legacy.get()).data();
+      assert.equal(migrated.scope, "organization"); assert.equal(migrated.active, false); assert.equal(migrated.category, "company");
+      assert.equal((await migrateHolidays(db.connection, f.orgId)).updates, 0);
+      assert.ok(!(await db.models.holidays.collection.indexes()).some((index) => index.name === "legacy_holiday_date_calendar"));
+      assert.ok(await db.models.auditLogs.countDocuments({ organizationId: f.orgId, action: "holiday-scope-migration" }));
+    });
     await t.test("failed connection clears its cache and subsequent connection retries succeed", async () => {
       await closeMongo();
       process.env.MONGODB_URI = "mongodb://127.0.0.1:1";

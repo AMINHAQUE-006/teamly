@@ -15,10 +15,22 @@ export default function LeaveApplicationForm({ types, holidays = [] }) {
   const action = useAction();
   const { currentUser } = useAuth();
   const [month, setMonth] = useState(new Date());
-  const calendarHolidays = useResource("holidays", { year: month.getFullYear(), month: month.getMonth() + 1, active: true, mine: true, limit: 100 });
-  const applicable = (calendarHolidays.data?.items || []).filter((h) => holidayApplies(h, currentUser));
-  const toLocalDate = (value) => value ? new Date(value + "T00:00:00") : undefined;
-  const toDateOnly = (value) => value ? `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}` : "";
+  const calendarHolidays = useResource("holidays", {
+    year: month.getFullYear(),
+    month: month.getMonth() + 1,
+    active: true,
+    mine: true,
+    limit: 100,
+  });
+  const applicable = (calendarHolidays.data?.items || []).filter((h) =>
+    holidayApplies(h, currentUser),
+  );
+  const toLocalDate = (value) =>
+    value ? new Date(value + "T00:00:00") : undefined;
+  const toDateOnly = (value) =>
+    value
+      ? `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`
+      : "";
   const [dates, setDates] = useState({
     leaveStartDate: "",
     leaveEndDate: "",
@@ -79,7 +91,54 @@ export default function LeaveApplicationForm({ types, holidays = [] }) {
             />
           </Field>
         ))}
-        <details className="rounded-md border p-3 sm:col-span-2"><summary className="cursor-pointer text-sm font-medium">Choose leave dates on calendar</summary><Calendar mode="range" month={month} onMonthChange={setMonth} selected={{ from: toLocalDate(dates.leaveStartDate), to: toLocalDate(dates.leaveEndDate) }} onSelect={(range) => setDates({ ...dates, leaveStartDate: toDateOnly(range?.from), leaveEndDate: toDateOnly(range?.to) })} modifiers={{ holiday: applicable.filter((h) => h.category !== "optional").map((h) => toLocalDate(h.date)), optional: applicable.filter((h) => h.category === "optional").map((h) => toLocalDate(h.date)) }} modifiersClassNames={{ holiday: "rounded-md bg-primary/15 font-semibold text-primary", optional: "rounded-md border border-dashed border-primary" }} /><p className="text-sm text-muted-foreground">Shaded: non-working holiday. Dashed: optional holiday, charged as a working day.</p>{calendarHolidays.error && <p role="alert" className="text-sm text-destructive">Holiday markers are unavailable. The server preview still validates your dates.</p>}{applicable.map((h) => <p key={h.id} className="mt-1 text-sm">{h.date} | {h.name}</p>)}</details>
+        <details className="rounded-md border p-3 sm:col-span-2">
+          <summary className="cursor-pointer text-sm font-medium">
+            Choose leave dates on calendar
+          </summary>
+          <Calendar
+            mode="range"
+            month={month}
+            onMonthChange={setMonth}
+            selected={{
+              from: toLocalDate(dates.leaveStartDate),
+              to: toLocalDate(dates.leaveEndDate),
+            }}
+            onSelect={(range) =>
+              setDates({
+                ...dates,
+                leaveStartDate: toDateOnly(range?.from),
+                leaveEndDate: toDateOnly(range?.to),
+              })
+            }
+            modifiers={{
+              holiday: applicable
+                .filter((h) => h.category !== "optional")
+                .map((h) => toLocalDate(h.date)),
+              optional: applicable
+                .filter((h) => h.category === "optional")
+                .map((h) => toLocalDate(h.date)),
+            }}
+            modifiersClassNames={{
+              holiday: "rounded-md bg-primary/15 font-semibold text-primary",
+              optional: "rounded-md border border-dashed border-primary",
+            }}
+          />
+          <p className="text-sm text-muted-foreground">
+            Shaded: non-working holiday. Dashed: optional holiday, charged as a
+            working day.
+          </p>
+          {calendarHolidays.error && (
+            <p role="alert" className="text-sm text-destructive">
+              Holiday markers are unavailable. The server preview still
+              validates your dates.
+            </p>
+          )}
+          {applicable.map((h) => (
+            <p key={h.id} className="mt-1 text-sm">
+              {h.date} | {h.name}
+            </p>
+          ))}
+        </details>
         <div className="sm:col-span-2">
           <p className="mb-3 text-sm text-muted-foreground">
             Upcoming holidays:{" "}

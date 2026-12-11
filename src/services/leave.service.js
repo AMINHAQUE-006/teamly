@@ -400,12 +400,10 @@ export async function adjustBalance(actor, balanceId, values) {
     const [snap, requests, types] = await Promise.all([
       tx.get(ref),
       tx.get(
-        actor.org
-          .collection("leaveRequests")
-          .matching({
-            employeeId: balanceId.replace(/_[0-9]{4}$/, ""),
-            reserved: true,
-          }),
+        actor.org.collection("leaveRequests").matching({
+          employeeId: balanceId.replace(/_[0-9]{4}$/, ""),
+          reserved: true,
+        }),
       ),
       tx.get(actor.org.collection("leaveTypes")),
     ]);
