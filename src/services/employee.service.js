@@ -1,6 +1,6 @@
 import "server-only";
 import { currentActor } from "./authorization.mjs";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { adminAuth } from "../firebase/server.js";
 import { employeeSchema, employeePatch } from "../lib/validation/schemas.js";
 import {
@@ -46,6 +46,7 @@ export async function createEmployee(actor, values, dependencies = {}) {
     .digest("hex")
     .slice(0, 48)}`;
   const auth = dependencies.auth || adminAuth();
+  const attemptId = randomUUID();
   try {
     await auth.createUser({
       uid,
@@ -59,21 +60,22 @@ export async function createEmployee(actor, values, dependencies = {}) {
     const existing = await auth.getUser(uid);
     assert(
       existing.email === email &&
-        (existing.customClaims?.teamlyOrganizationId === actor.organizationId ||
-          existing.disabled),
+        (existing.customClaims?.teamlyOrganizationId === actor.organizationId || existing.disabled) &&
+        (existing.customClaims?.teamlyProvisioningRecovery || existing.customClaims?.teamlyOrganizationId === actor.organizationId || Date.now() - Date.parse(existing.metadata?.creationTime || "") > 60000),
       409,
       "CONFLICT",
-      "Account requires operator review.",
+      "Account provisioning is already in progress or requires operator review. Retry the original operation after one minute.",
     );
   }
   const ref = actor.org.collection("employees").doc(uid);
   const previous = await ref.get();
   assert(
-    !previous.exists || previous.data().provisioningPending,
+    !previous.exists || (previous.data().provisioningPending && (!previous.data().provisioningLeaseUntil || previous.data().provisioningLeaseUntil < now())),
     409,
     "CONFLICT",
     "Employee account already exists.",
   );
+  try {
   await actor.db.runTransaction(async (tx) => {
     requireAdmin(await currentActor(actor, tx));
     const [employee, membership, org, department] = await Promise.all([
@@ -97,6 +99,8 @@ export async function createEmployee(actor, values, dependencies = {}) {
       "CONFLICT",
       "Department is no longer active.",
     );
+    assert(!employee.exists || (employee.data().provisioningPending && (!employee.data().provisioningLeaseUntil || employee.data().provisioningLeaseUntil < now())), 409, "CONFLICT", "Account provisioning is already in progress or complete.");
+    if (employee.exists) tx.update(ref, { provisioningAttemptId: attemptId, provisioningLeaseUntil: new Date(Date.now() + 300000).toISOString() });
     if (!employee.exists) {
       tx.create(ref, {
         ...employeeValues,
@@ -106,6 +110,8 @@ export async function createEmployee(actor, values, dependencies = {}) {
         updatedAt: now(),
         revision: 0,
         provisioningPending: true,
+        provisioningAttemptId: attemptId,
+        provisioningLeaseUntil: new Date(Date.now() + 300000).toISOString(),
       });
       tx.set(actor.db.collection("users").doc(uid), {
         organizationId: actor.organizationId,
@@ -126,8 +132,17 @@ export async function createEmployee(actor, values, dependencies = {}) {
     disabled: !saved.active,
     displayName: saved.name,
   });
-  await ref.update({ provisioningPending: false });
+  await ref.update({ provisioningPending: false, provisioningLeaseUntil: null });
   return get(actor.org.collection("employees"), uid);
+  } catch (error) {
+    // The identity stays disabled until MongoDB commits. Release only this attempt's lease.
+    try {
+      const pending = await ref.get();
+      if (!pending.exists) await auth.setCustomUserClaims(uid, { teamlyOrganizationId: actor.organizationId, teamlyProvisioningRecovery: true });
+      else if (pending.data().provisioningPending && pending.data().provisioningAttemptId === attemptId) await ref.update({ provisioningLeaseUntil: null });
+    } catch { /* A persisted lease expires; the deterministic identity remains recoverable. */ }
+    throw error;
+  }
 }
 export async function updateEmployee(actor, uid, patch) {
   requireAdmin(actor);

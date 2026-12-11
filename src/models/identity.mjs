@@ -22,6 +22,8 @@ export const employeeSchema = schema({
   active: { type: Boolean, required: true },
   demo: Boolean,
   provisioningPending: Boolean,
+  provisioningAttemptId: String,
+  provisioningLeaseUntil: String,
   revision: integer(),
   ...files,
 });

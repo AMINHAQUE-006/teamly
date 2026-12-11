@@ -249,6 +249,13 @@ test("MongoDB foundation integration (isolated replica set, never configured Atl
       assert.equal(JSON.stringify(audit).includes(values.password), false);
       assert.equal(JSON.stringify(audit).includes('"password"'), false);
       await assert.rejects(createEmployee(f.admin, values, { auth }), { code: "CONFLICT" });
+      await assert.rejects(createEmployee({ ...f.actor, role: "admin" }, { ...values, email: "forged@example.invalid" }, { auth }), { status: 403 });
+      const failingActor = { ...f.admin, db: { ...db, runTransaction: async () => { throw new Error("Simulated MongoDB failure"); } } };
+      await assert.rejects(createEmployee(failingActor, { ...values, email: "premongo@example.invalid" }, { auth }));
+      assert.equal([...accounts.values()].find((u) => u.email === "premongo@example.invalid").disabled, true);
+      await createEmployee(f.admin, { ...values, email: "premongo@example.invalid" }, { auth });
+      const concurrent = await Promise.allSettled([createEmployee(f.admin, { ...values, email: "concurrent@example.invalid" }, { auth }), createEmployee(f.admin, { ...values, email: "concurrent@example.invalid" }, { auth })]);
+      assert.equal(concurrent.filter((r) => r.status === "fulfilled").length, 1);
       failEnable = true;
       await assert.rejects(createEmployee(f.admin, { ...values, email: "retry@example.invalid" }, { auth }));
       const pending = [...accounts.values()].find((u) => u.email === "retry@example.invalid"); assert.equal(pending.disabled, true);
