@@ -1,99 +1,67 @@
 "use client";
-import { useState } from "react";
+
+import { useRef, useState } from "react";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/authContext";
-import { useMyLeaveRequests, useLeaveBalance } from "@/hooks/rest/leave";
-import {
-  Field,
-  Heading,
-  Pager,
-  Panel,
-  selectClass,
-  State,
-  useResource,
-} from "../shared";
+import { useLeaveBalance } from "@/hooks/rest/leave";
+import { todayIn } from "@/lib/domain.mjs";
+import { useResource } from "../shared";
 import LeaveApplicationForm from "./LeaveApplicationForm";
-import LeaveRequestDetails from "./LeaveRequestDetails";
-import LeaveRequestsTable from "./LeaveRequestsTable";
+import LeaveBalanceOverview from "./LeaveBalanceOverview";
+import PersonalLeaveHistory from "./PersonalLeaveHistory";
+import { leaveButton } from "./my-leave";
+
 export default function MyLeavePage() {
   const { currentUser } = useAuth();
-  const [page, setPage] = useState(1),
-    [status, setStatus] = useState(""),
-    [selected, setSelected] = useState(null);
-  const query = useMyLeaveRequests({ page, status }),
-    types = useResource("leave/types"),
-    departments = useResource("departments"),
-    balances = useLeaveBalance(new Date().getFullYear(), currentUser.id);
-  const holidays = useResource("holidays", {
-    year: new Date().getFullYear(),
-    active: true,
-    limit: 100,
-  });
+  const types = useResource("leave/types");
+  const settings = useResource("settings");
+  const today = settings.data?.timeZone ? todayIn(settings.data.timeZone) : undefined;
+  const year = today ? Number(today.slice(0, 4)) : new Date().getFullYear();
+  const balances = useLeaveBalance(year, currentUser.id);
+  const [applying, setApplying] = useState(false);
+  const applyButton = useRef(null);
+  const applicationOrigin = useRef(null);
+
+  function openApplication(event) {
+    applicationOrigin.current = event.currentTarget;
+    setApplying(true);
+  }
+
   return (
-    <>
-      <Heading
-        title="My Leave"
-        description="Request time away, track decisions and view personal balances."
-      />
-      <div className="space-y-6">
-        <State query={balances}>
-          <Panel title="My leave balances">
-            <div className="flex flex-wrap gap-5">
-              {balances.data?.[0]?.leaves.map((b) => (
-                <p key={b.leaveTypeCode}>
-                  {b.leaveTypeCode}: {b.balance} available of {b.allocated}
-                </p>
-              ))}
-            </div>
-            {!balances.data?.length && (
-              <p className="text-sm text-muted-foreground">
-                Contact your administrator to initialize balances.
-              </p>
-            )}
-          </Panel>
-        </State>
-        {currentUser.role === "admin" && (
-          <p className="rounded-md border p-3 text-sm">
-            Your leave has no eligible reviewer under the strict higher-rank
-            policy.
+    <div className="min-w-0 space-y-6">
+      <header className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-[30px] leading-tight font-semibold tracking-tight">My Leave</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Manage your time off, view balances and track leave requests.
           </p>
-        )}
-        <State query={types}>
-          <LeaveApplicationForm
-            types={types.data || []}
-            holidays={holidays.data?.items || []}
-          />
-        </State>
-        <Field label="Status">
-          <select
-            className={selectClass}
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">All requests</option>
-            {["PENDING", "APPROVED", "REJECTED", "CANCELLED"].map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        </Field>
-        <State query={query}>
-          <LeaveRequestsTable
-            items={query.data?.items}
-            departments={departments.data}
-            onSelect={setSelected}
-          />
-          <Pager data={query.data} page={page} setPage={setPage} />
-        </State>
-      </div>
-      {selected && (
-        <LeaveRequestDetails
-          key={selected}
-          requestId={selected}
-          onClose={() => setSelected(null)}
+        </div>
+        <Button ref={applyButton} type="button" aria-haspopup="dialog" className={leaveButton} onClick={openApplication}>
+          <Plus aria-hidden="true" />
+          Apply for leave
+        </Button>
+      </header>
+
+      <LeaveBalanceOverview balances={balances} types={types} year={year} />
+      <PersonalLeaveHistory types={types.data} onApply={openApplication} />
+
+      {applying && (
+        <LeaveApplicationForm
+          types={types}
+          user={currentUser}
+          today={today}
+          year={year}
+          onClose={(submitted) => {
+            if (submitted) applicationOrigin.current = applyButton.current;
+            setApplying(false);
+          }}
+          onReturnFocus={() => {
+            const origin = applicationOrigin.current;
+            (origin?.isConnected ? origin : applyButton.current)?.focus();
+          }}
         />
       )}
-    </>
+    </div>
   );
 }
