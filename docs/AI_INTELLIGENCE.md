@@ -4,9 +4,9 @@ Teamly Intelligence is an independent, read-only workforce assistant at `/intell
 
 ## Feature boundary and setup
 
-The feature was developed from `origin/main` at `3ac679c` on `feature/teamly-intelligence`, in the isolated worktree `.tool-cache/intelligence-worktree`. The active checkout and development server remain separate. No sidebar, NAVIGATION, workspace layout, dashboard, global CSS, existing shadcn component or unrelated service was changed.
+The feature was developed from `origin/main` at `3ac679c` on `feature/teamly-intelligence`, in the isolated worktree `.tool-cache/intelligence-worktree`. The active checkout and development server remain separate. The follow-up navigation integration adds Teamly Intelligence to the Workspace sidebar and search for admin/manager through the centralized ai.query permission. Workspace layouts, dashboards, global CSS, existing shadcn components and unrelated services remain unchanged.
 
-All feature code is in `src/features/intelligence`. Lightweight entry points are `src/app/(workspace)/intelligence/page.js` and `src/app/api/ai/query/route.js`. Existing tracked-file changes are limited to `package.json`, `package-lock.json` and `.env.example`. The new test scripts and this document are independent of existing verification scripts.
+All feature code is in `src/features/intelligence`. Lightweight entry points are `src/app/(workspace)/intelligence/page.js` and `src/app/api/ai/query/route.js`. The base feature updates `package.json`, `package-lock.json` and `.env.example`; the sidebar follow-up also updates the shared role and navigation configuration to add `ai.query` and the `/intelligence` link. The new test scripts and this document are independent of existing verification scripts.
 
 ```sh
 npm install
@@ -14,7 +14,7 @@ npm install
 GEMINI_API_KEY=<your server Gemini API key>
 GEMINI_MODEL=gemini-2.5-flash
 npm run dev
-# Open /intelligence directly; no navigation item is added.
+# Open Teamly Intelligence in the sidebar, or /intelligence directly.
 ```
 
 The key must never use a NEXT_PUBLIC_ prefix. The SDK client initializes lazily only when a question is planned. A missing/invalid key produces a safe feature-specific 503 response and does not break other Teamly functionality. The isolated worktree does not copy production credentials automatically; configure its environment explicitly when using it outside the synthetic test runner. Do not commit local environment files.
@@ -36,7 +36,7 @@ That script checks model metadata and plans one synthetic employee-count questio
 ## Architecture
 
 1. Existing Firebase token authentication verifies identity/revocation and loads the MongoDB organization actor.
-2. Feature access permits only active admin/manager accounts with existing operational permission. Employees receive an access-denied page and API 403.
+2. Feature access permits only active admin/manager accounts with the centralized ai.query permission. Employees receive an access-denied page and API 403.
 3. The service refreshes current membership, organization and role using currentActor and existing MongoDB records.
 4. Persistent per-user/per-organization quota counters protect provider and database usage.
 5. Local entity lookup projects only matching names/codes, bound to the actor's organization. Names become random per-question EMP/DEPT/TYPE reference tokens. Ambiguous names request clarification.
@@ -149,9 +149,9 @@ The integration runner overwrites all identity/database/provider targets with sy
 ## Manual acceptance and rollout
 
 1. Supply a valid Gemini key/model, verify the synthetic live check, restart the chosen development/deployment instance and open /intelligence directly.
-2. Sign in as employee: confirm access denied and API 403. Sign in as manager/admin: confirm the assistant page and existing workspace theme. No sidebar item should appear.
+2. Sign in as employee: confirm access denied and API 403. Sign in as manager/admin: confirm the assistant page and existing workspace theme. The sidebar item should appear only for admin/manager and open /intelligence.
 3. Ask each suggested question, plus one exact named employee/department question, and compare results with authorized Teamly screens. Check manager own/peer/higher leave and peer/higher balance restrictions with direct API requests too.
 4. Try unknown/ambiguous names, sensitive/contact/credential text, injection attempts, unsupported requests and invalid date periods. Confirm a safe clarification/error and no inappropriate action.
 5. Exercise empty results, quota/provider timeout/missing key, cancel, retry, clear chat and pagination. Refresh or leave the page: transcript should clear. Change role/membership during a provider wait: results must be denied.
 6. Inspect narrow/mobile and dark/light layouts, keyboard focus, screen-reader labels, result tables, staffing cards and error/live regions when a browser host is available.
-7. Existing pages, workspace layout, dashboards and navigation are unchanged. No production deployment, branch merge or new sidebar integration is part of this task. Run normal project checks before merging and configure the feature-owned quota collection's permissions/index if your deployment restricts them.
+7. Existing pages, workspace layout and dashboards are unchanged; the sidebar gains only the permission-filtered Intelligence item. No production deployment, branch merge or new sidebar integration is part of this task. Run normal project checks before merging and configure the feature-owned quota collection's permissions/index if your deployment restricts them.

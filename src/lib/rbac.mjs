@@ -21,6 +21,7 @@ const operational = [
   "balances.manage",
   "holidays.manage",
   "dashboard.operational",
+  "ai.query",
 ];
 export const PERMISSIONS = Object.freeze({
   employee: personal,
@@ -77,6 +78,7 @@ export const canManageBalance = (actor, target) =>
     (target.role === "employee" && actor.uid !== target.uid));
 export const NAVIGATION = [
   ["dashboard", "Dashboard"],
+  ["intelligence", "Teamly Intelligence", "ai.query"],
   ["employees", "Employees", "employees.view"],
   ["departments", "Departments", "departments.manage"],
   ["leave", "My Leave", "leave.apply"],

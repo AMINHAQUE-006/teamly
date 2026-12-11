@@ -18,6 +18,7 @@ for (const role of ["admin", "manager", "employee"]) {
       navigationFor(user).map(([route]) => route).sort());
     assert.ok(groups.every((group) => group.items.every(({ href }) => href !== "/profile")));
     assert.equal(profile.href, "/profile");
+    assert.equal(items.some(({ href }) => href === "/intelligence"), role === "admin" || role === "manager");
     assert.equal(items.find(({ href }) => href === "/calendar").label, "Team Calendar");
 
     if (role === "admin") assert.ok(items.some(({ href }) => href === "/settings"));

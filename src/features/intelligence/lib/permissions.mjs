@@ -5,7 +5,7 @@ export const canUseIntelligence = (actor) =>
   actor.active !== false &&
   Object.hasOwn(ROLES, actor.role) &&
   ["admin", "manager"].includes(actor.role) &&
-  hasPermission(actor, "dashboard.operational");
+  hasPermission(actor, "ai.query");
 export function requireIntelligence(actor) {
   assert(
     canUseIntelligence(actor),

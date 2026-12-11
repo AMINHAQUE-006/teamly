@@ -27,6 +27,7 @@ Ranks restrict hierarchical operations; explicit permission membership controls 
 | dashboard.operational | Organization | Authorized operational scope | No; personal metrics |
 | settings.manage | Yes | No | No |
 | audit.view | Yes | No | No |
+| ai.query / Teamly Intelligence | Yes | Yes | No |
 | profile.manage / password change | Own profile | Own profile | Own profile |
 
 The shared configuration is `src/lib/rbac.mjs`. Helpers include hasPermission, requirePermission, getRoleRank, canReviewLeave, canManageUser and canManageBalance. Navigation is generated from that configuration. Shell route checks are independent of link visibility. REST and service checks remain authoritative even if a stale browser shows a previously permitted action.

@@ -8,6 +8,7 @@ import {
   ClipboardList,
   LayoutDashboard,
   Settings,
+  Sparkles,
   UserRound,
   Users,
 } from "lucide-react";
@@ -18,6 +19,7 @@ const groupConfig = [
     label: "Workspace",
     routes: [
       ["dashboard", LayoutDashboard],
+      ["intelligence", Sparkles],
       ["employees", Users],
       ["departments", Building2],
     ],
